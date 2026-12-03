@@ -521,13 +521,17 @@
   async function turmFeld(container, spiel, bildSrc, hundSrc) {
     if (!spiel.layout) spiel.layout = (container.clientWidth || 600) < 560 ? "hoch" : "quer";
     const karte = TURM_KARTEN[spiel.layout];
-    const breite = Math.max(300, Math.min(720, container.clientWidth || 600));
-    const zelle = Math.floor(breite / karte.sp);
+    const breite = Math.max(280, Math.min(720, container.clientWidth || 600));
     const oben = 34;
+    // Höchstens etwa 55 % der Bildschirmhöhe, damit Turmauswahl und Knöpfe sichtbar bleiben
+    const maxHoehe = Math.max(260, Math.round((window.innerHeight || 800) * 0.55)) - oben;
+    const zelle = Math.max(26, Math.floor(Math.min(breite / karte.sp, maxHoehe / karte.ze)));
     const B = zelle * karte.sp, H = zelle * karte.ze + oben;
     const canvas = document.createElement("canvas");
-    canvas.className = "spiel-canvas";
+    canvas.className = "spiel-canvas turm-canvas";
     canvas.style.aspectRatio = `${B} / ${H}`;
+    canvas.style.width = `${B}px`;
+    canvas.style.touchAction = "manipulation"; // Scrollen über das Spielfeld bleibt möglich
     canvas.tabIndex = 0;
     container.replaceChildren(canvas);
     const ctx = canvas.getContext("2d");
@@ -643,10 +647,12 @@
       ctx.globalAlpha = 1;
       // Anzeige oben
       ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(0, 0, B, oben);
-      ctx.font = "bold 16px system-ui, sans-serif"; ctx.textBaseline = "middle";
-      ctx.textAlign = "left"; ctx.fillStyle = "#90caf9"; ctx.fillText(`Welle ${spiel.welle}`, 10, 18);
-      ctx.textAlign = "center"; ctx.fillStyle = "#ff8a80"; ctx.fillText(`♥ ${Math.max(0, spiel.leben)}`, B / 2, 18);
-      ctx.textAlign = "right"; ctx.fillStyle = "#f5b83d"; ctx.fillText(text || `Münzen: ${spiel.muenzen}`, B - 10, 18);
+      const schmal = B < 360;
+      ctx.font = `bold ${schmal ? 14 : 16}px system-ui, sans-serif`; ctx.textBaseline = "middle";
+      ctx.textAlign = "left"; ctx.fillStyle = "#90caf9"; ctx.fillText(`Welle ${spiel.welle}`, 8, 18);
+      ctx.textAlign = "center"; ctx.fillStyle = "#ff8a80"; ctx.fillText(`♥ ${Math.max(0, spiel.leben)}`, B * (schmal ? 0.47 : 0.5), 18);
+      ctx.textAlign = "right"; ctx.fillStyle = "#f5b83d";
+      ctx.fillText(text ? (schmal ? text.replace("Viren: ", "🦠 ") : text) : (schmal ? `🪙 ${spiel.muenzen}` : `Münzen: ${spiel.muenzen}`), B - 8, 18);
     }
 
     const zelleBei = (ev) => {
@@ -672,8 +678,8 @@
       neu();
     });
     f.canvas.addEventListener("pointerleave", () => { vorschau = null; neu(); });
-    f.canvas.addEventListener("pointerdown", (ev) => {
-      ev.preventDefault();
+    // «click» statt «pointerdown»: wer über das Feld scrollt, baut nicht aus Versehen
+    f.canvas.addEventListener("click", (ev) => {
       const z = f.zelleBei(ev); if (!z || !onKlick) return;
       const turm = spiel.tuerme.find(t => t.sp === z.sp && t.ze === z.ze) || null;
       onKlick({ sp: z.sp, ze: z.ze, turm, frei: f.frei(z.sp, z.ze) });
