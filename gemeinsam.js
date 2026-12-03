@@ -85,6 +85,22 @@
       if (Array.isArray(m.spiel.spiele) && !m.spiel.spiele.length) fehler.push("Lernspiele: Wähle mindestens ein Spiel aus.");
     }
     if (m.probetest) (m.probetest.fragen || []).forEach((f, i) => pruefeFrage(f, `Probetest, Frage ${i + 1}`));
+    if (m.sortieren !== undefined) {
+      if (!Array.isArray(m.sortieren)) fehler.push("«sortieren» muss eine Liste sein.");
+      else m.sortieren.forEach((s, i) => {
+        const wo = `Sortieraufgabe ${i + 1}${s.titel ? ` «${s.titel}»` : ""}`;
+        if (!s.titel) fehler.push(`${wo}: Titel fehlt.`);
+        const k = Array.isArray(s.kategorien) ? s.kategorien : [];
+        if (k.length < 2 || k.length > 4) fehler.push(`${wo}: Es braucht 2 bis 4 Kisten.`);
+        k.forEach((x, j) => {
+          if (!x.name) fehler.push(`${wo}: Kiste ${j + 1} hat keinen Namen.`);
+          if (!Array.isArray(x.begriffe) || !x.begriffe.length) fehler.push(`${wo}: Kiste ${j + 1} hat keine Begriffe.`);
+        });
+        if (new Set(k.map(x => x.name)).size !== k.length) fehler.push(`${wo}: Zwei Kisten heissen gleich.`);
+        const total = k.reduce((n, x) => n + (Array.isArray(x.begriffe) ? x.begriffe.length : 0), 0);
+        if (k.length >= 2 && total < 4) fehler.push(`${wo}: Es braucht mindestens 4 Begriffe.`);
+      });
+    }
     return fehler;
   }
 
@@ -156,5 +172,5 @@
     pruefen(pw, lp) { return !!(lp && lp.salz && lp.pruefwert) && passwortPruefwert(pw, lp.salz) === lp.pruefwert; }
   };
 
-  window.Lernapp = { version: "10", sha256hex, passwort, speicher, h, mischen, TYPEN, pruefeMaterial, parseDatei, herunterladen, K_MATERIAL: "lernapp.material" };
+  window.Lernapp = { version: "11", sha256hex, passwort, speicher, h, mischen, TYPEN, pruefeMaterial, parseDatei, herunterladen, K_MATERIAL: "lernapp.material" };
 })();

@@ -21,6 +21,9 @@ Funktionen:
   - 🏰 **Firewall-Verteidigung** (Strategie): Viren-Wellen laufen über eine Datenleitung zu Globis Computer. Jede richtige Antwort bringt 2 Münzen für Abwehrtürme
     (🧱 Firewall, 🔍 Virenscanner, ⚡ Turbo-Filter, 🐕 Bläss bremst Viren); Türme lassen sich zweimal verbessern oder verkaufen. Die Viren werden mit jeder Welle zäher,
     ab Welle 2 kommen Würmer, ab Welle 3 Trojaner, alle 5 Wellen ein Endgegner. Rekord = abgewehrte Wellen pro Stufe.
+  - 🗂️ **Sortier-Rennen** (Lernspiel, ohne Fragen dazwischen): Karten mit Begriffen fallen herunter und müssen in die richtige Kiste
+    (Tippen oder Tasten 1–4). Bei Fehlern zeigt das Spiel die richtige Kiste, am Ende kommt eine Liste aller Fehler. Die Sortieraufgaben
+    stehen im Material unter `sortieren` und werden im Editor im Reiter «Sortieren» erfasst; der KI-Import erstellt passende Aufgaben mit.
   - 🏗️ **Globis Stadt** (ruhig, ohne Zeitdruck): jede richtige Antwort = 1 Münze, damit Gebäude bauen; die Stadt bleibt gespeichert
 
   Im Editor unter «Allgemein» stellst du ein: Antworten pro Runde, Rundendauer und welche Spiele zur Auswahl stehen.
@@ -97,6 +100,7 @@ titel, fach, stufe
 maskottchen: name, bild, begruessung, lob[], trost[]
 begleiter:  name, bild, zeigen          (optional; Hund neben dem Maskottchen, ohne Bild wird ein gezeichneter Hund verwendet)
 spiel:      fragenProRunde, sekunden, spiele[]   (optional; Standard 3, 30, alle Spiele)
+sortieren[]: { titel, kategorien: [{ name, begriffe: [...] }] }   (optional; 2 bis 4 Kisten, mind. 4 Begriffe)
 kapitel[]:  id, titel, icon, karten[]: { titel, text, merksatz }
 uebungen[]: { kapitel: <id>, typ, frage, ... , erklaerung }
 probetest:  titel, minuten, hinweis, notenschluessel[], fragen[]

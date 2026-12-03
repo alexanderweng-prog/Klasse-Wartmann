@@ -12,8 +12,8 @@
   let speicherTimer = null;
 
   const klon = (o) => JSON.parse(JSON.stringify(o));
-  const SPIEL_IDS = ["flug", "faenger", "jagd", "turm", "stadt"];
-  const SPIEL_NAMEN = { flug: "🚀 Globi-Flug (Geschicklichkeit)", faenger: "⭐ Bewertungs-Fänger (Geschicklichkeit)", jagd: "🦠 Viren-Jagd (Reaktion)", turm: "🏰 Firewall-Verteidigung (Strategie)", stadt: "🏗️ Globis Stadt (ruhig, ohne Zeitdruck)" };
+  const SPIEL_IDS = ["flug", "faenger", "jagd", "turm", "sortieren", "stadt"];
+  const SPIEL_NAMEN = { flug: "🚀 Globi-Flug (Geschicklichkeit)", faenger: "⭐ Bewertungs-Fänger (Geschicklichkeit)", jagd: "🦠 Viren-Jagd (Reaktion)", turm: "🏰 Firewall-Verteidigung (Strategie)", sortieren: "🗂️ Sortier-Rennen (Lernspiel, braucht Sortieraufgaben)", stadt: "🏗️ Globis Stadt (ruhig, ohne Zeitdruck)" };
   const neueId = () => "k" + Math.random().toString(36).slice(2, 8);
 
   function normalisieren(m) {
@@ -24,6 +24,11 @@
     m.kapitel = Array.isArray(m.kapitel) ? m.kapitel : [];
     m.kapitel.forEach(k => { k.id = k.id || neueId(); k.karten = Array.isArray(k.karten) ? k.karten : []; });
     m.uebungen = Array.isArray(m.uebungen) ? m.uebungen : [];
+    m.sortieren = Array.isArray(m.sortieren) ? m.sortieren : [];
+    m.sortieren.forEach(s => {
+      s.kategorien = Array.isArray(s.kategorien) ? s.kategorien : [];
+      s.kategorien.forEach(k => { k.begriffe = Array.isArray(k.begriffe) ? k.begriffe : []; });
+    });
     m.spiel = Object.assign({ fragenProRunde: 3, sekunden: 30 }, m.spiel || {});
     if (!Array.isArray(m.spiel.spiele)) m.spiel.spiele = SPIEL_IDS.slice();
     if (m.probetest) m.probetest.fragen = Array.isArray(m.probetest.fragen) ? m.probetest.fragen : [];
@@ -419,6 +424,29 @@
     ];
   }
 
+  function reiterSortieren() {
+    return [
+      h("p", { class: "muted" }, "Sortieraufgaben für das Sortier-Rennen: Karten mit Begriffen fallen herunter und müssen in die richtige Kiste. Pro Aufgabe 2 bis 4 Kisten, insgesamt mindestens 4 Begriffe. Kurze Begriffe (bis etwa 8 Wörter) lesen sich am besten."),
+      listeEditor(M.sortieren, {
+        name: "Sortieraufgabe",
+        zusammenfassung: s => `🗂️ ${s.titel || ""} · ${s.kategorien.map(k => k.name || "?").join(" / ")}`,
+        neu: () => ({ titel: "", kategorien: [{ name: "", begriffe: [] }, { name: "", begriffe: [] }] }),
+        inhalt: (s) => h("div", { class: "stack" },
+          feld("Titel (als Frage formuliert)", s, "titel", { platzhalter: "z. B. Schwache oder starke KI?" }),
+          s.kategorien.map((k, i) => h("div", { class: "ed-kiste stack" },
+            h("div", { class: "row between" },
+              h("strong", {}, `Kiste ${i + 1}`),
+              s.kategorien.length > 2 ? knopf("✕ Kiste entfernen", () => {
+                if (!confirm(`Kiste «${k.name || i + 1}» mit ${k.begriffe.length} Begriffen entfernen?`)) return;
+                s.kategorien.splice(i, 1); geaendert(); zeichnen();
+              }) : null),
+            feld("Name der Kiste", k, "name", { platzhalter: "z. B. Schwache KI" }),
+            zeilenFeld("Begriffe für diese Kiste (einer pro Zeile)", k, "begriffe"))),
+          s.kategorien.length < 4 ? knopf("+ Kiste hinzufügen", () => { s.kategorien.push({ name: "", begriffe: [] }); geaendert(); zeichnen(); }) : null)
+      })
+    ];
+  }
+
   function reiterUebungen() {
     if (!M.kapitel.length) return [h("p", {}, "Lege zuerst im Reiter «Theorie» ein Kapitel an.")];
     const nachKapitel = M.kapitel.map(k => {
@@ -515,12 +543,14 @@
         if (modus === "hinzufuegen") {
           M.kapitel.push(...(neu.kapitel || []));
           M.uebungen.push(...(neu.uebungen || []));
+          M.sortieren.push(...(neu.sortieren || []));
         } else {
           if (neu.titel) M.titel = neu.titel;
           if (!M.fach && neu.fach) M.fach = neu.fach;
           if (!M.stufe && neu.stufe) M.stufe = neu.stufe;
           M.kapitel = neu.kapitel || [];
           M.uebungen = neu.uebungen || [];
+          M.sortieren = neu.sortieren || [];
           M.probetest = neu.probetest || { titel: "Probetest", minuten: 15, hinweis: "", fragen: [] };
         }
         normalisieren(M);
@@ -607,7 +637,7 @@ window.LERNINHALT = ${JSON.stringify(sauber(), null, 2)};
   function zeichnen() {
     const scrollY = window.scrollY;
     feldNr = 0;
-    const reiter = [["ki", "✨ Aus Material"], ["allgemein", "Allgemein"], ["theorie", "Theorie"], ["uebungen", `Übungen (${M.uebungen.length})`], ["probetest", "Probetest"]];
+    const reiter = [["ki", "✨ Aus Material"], ["allgemein", "Allgemein"], ["theorie", "Theorie"], ["uebungen", `Übungen (${M.uebungen.length})`], ["sortieren", `Sortieren (${M.sortieren.length})`], ["probetest", "Probetest"]];
     const tabs = h("div", { class: "ed-tabs", role: "tablist" }, reiter.map(([id, text]) =>
       h("button", { type: "button", role: "tab", class: "ed-tab" + (tab === id ? " aktiv" : ""), "aria-selected": String(tab === id),
         onclick: () => { tab = id; zeichnen(); window.scrollTo(0, 0); } }, text)));
@@ -624,7 +654,7 @@ window.LERNINHALT = ${JSON.stringify(sauber(), null, 2)};
       oeffnenInput.value = "";
     });
 
-    const inhalt = { ki: reiterKi, allgemein: reiterAllgemein, theorie: reiterTheorie, uebungen: reiterUebungen, probetest: reiterProbetest }[tab]();
+    const inhalt = { ki: reiterKi, allgemein: reiterAllgemein, theorie: reiterTheorie, uebungen: reiterUebungen, sortieren: reiterSortieren, probetest: reiterProbetest }[tab]();
 
     root.replaceChildren(h("div", { class: "editor stack" },
       h("div", { class: "row between" },
@@ -650,5 +680,5 @@ window.LERNINHALT = ${JSON.stringify(sauber(), null, 2)};
     window.scrollTo(0, scrollY);
   }
 
-  window.LernEditor = { oeffnen, version: "10" };
+  window.LernEditor = { oeffnen, version: "11" };
 })();

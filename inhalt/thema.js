@@ -37,8 +37,120 @@ window.LERNINHALT = {
   "spiel": {
     "fragenProRunde": 3,
     "sekunden": 30,
-    "spiele": ["flug", "faenger", "jagd", "turm", "stadt"]
+    "spiele": ["flug", "faenger", "jagd", "turm", "sortieren", "stadt"]
   },
+
+  "sortieren": [
+    {
+      "titel": "Schwache oder starke KI?",
+      "kategorien": [
+        {
+          "name": "Schwache KI",
+          "begriffe": [
+            "Sprachassistent stellt den Wecker",
+            "Übersetzungs-App",
+            "Gesichtserkennung beim Entsperren",
+            "Film-Vorschläge beim Streaming",
+            "Spam-Filter im E-Mail-Programm",
+            "Navigations-App berechnet die schnellste Route",
+            "Schach-Computer"
+          ]
+        },
+        {
+          "name": "Starke KI",
+          "begriffe": [
+            "Computer denkt in allen Bereichen wie ein Mensch",
+            "KI lernt jede beliebige Aufgabe selbstständig",
+            "Programm kann alles, was ein Mensch kann",
+            "Maschine mit eigenem Bewusstsein"
+          ]
+        }
+      ]
+    },
+    {
+      "titel": "Welche Lernart?",
+      "kategorien": [
+        {
+          "name": "Überwacht",
+          "begriffe": [
+            "1000 Fotos mit «Hund» oder «Katze» beschriftet",
+            "Mails sind als «Spam» oder «kein Spam» markiert",
+            "Handgeschriebene Ziffern mit der richtigen Zahl dazu"
+          ]
+        },
+        {
+          "name": "Unüberwacht",
+          "begriffe": [
+            "Kundendaten in Gruppen sortieren, ohne Vorgaben",
+            "Musik-App findet selbst Gruppen ähnlicher Songs",
+            "Online-Shop entdeckt Gruppen von Käufern"
+          ]
+        },
+        {
+          "name": "Verstärkend",
+          "begriffe": [
+            "Roboter bekommt Pluspunkte, wenn er nicht umfällt",
+            "KI spielt ein Videospiel tausendmal und sammelt Punkte",
+            "Drohne bekommt eine Belohnung für eine sanfte Landung"
+          ]
+        }
+      ]
+    },
+    {
+      "titel": "Echte oder verdächtige Bewertung?",
+      "kategorien": [
+        {
+          "name": "Eher echt",
+          "begriffe": [
+            "85 Bewertungen über mehrere Jahre verteilt",
+            "«Pizza gut, aber 20 Minuten gewartet.»",
+            "Beschreibt konkret Essen und Service",
+            "Nennt auch Kritik",
+            "Verfasserin ist erkennbar"
+          ]
+        },
+        {
+          "name": "Verdächtig",
+          "begriffe": [
+            "5 Sterne ohne Text",
+            "10 Bewertungen alle am selben Tag",
+            "«Das BESTE Restaurant der WELT!!!»",
+            "Nur 3 Bewertungen, alle 5 Sterne",
+            "Viele Texte klingen fast gleich"
+          ]
+        }
+      ]
+    },
+    {
+      "titel": "Server, Router oder Provider?",
+      "kategorien": [
+        {
+          "name": "Server",
+          "begriffe": [
+            "speichert Webseiten",
+            "verschickt Webseiten auf Anfrage",
+            "Computer, der Dateien und Videos bereitstellt"
+          ]
+        },
+        {
+          "name": "Router",
+          "begriffe": [
+            "steht bei dir zu Hause",
+            "stellt das WLAN bereit",
+            "verbindet deine Geräte mit dem Internet"
+          ]
+        },
+        {
+          "name": "Provider",
+          "begriffe": [
+            "verkauft dir den Internetzugang",
+            "dafür bezahlt deine Familie ein Monatsabo",
+            "Firma, ohne die dein Router keine Verbindung nach draussen hat"
+          ]
+        }
+      ]
+    }
+  ],
 
   "kapitel": [
     {

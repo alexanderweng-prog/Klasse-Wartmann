@@ -765,5 +765,124 @@
     _wellenGegner: wellenGegner
   };
 
-  window.LernSpiel = { flug, faenger, jagd, turm, stopp, version: "10" };
+  // ---------- Spiel 5: Sortier-Rennen (Lernspiel mit dem Material) ----------
+  // Eine Karte mit einem Begriff fällt herunter und muss in die richtige Kiste sortiert werden.
+  // Fehler und zu späte Karten zeigen die richtige Kiste und werden am Ende aufgelistet.
+  const SORT_STUFEN = {
+    leicht: { dauer: 7.5, min: 4.5, leben: 5 },
+    mittel: { dauer: 5.5, min: 3.0, leben: 3 },
+    schwer: { dauer: 3.8, min: 2.2, leben: 3 }
+  };
+  function sortieren(container, { satz, stufe = "mittel" } = {}) {
+    stopp();
+    return new Promise((fertig) => {
+      const st = SORT_STUFEN[stufe] || SORT_STUFEN.mittel;
+      const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+      const kats = satz.kategorien.map(k => k.name);
+      const karten = satz.kategorien.flatMap((k, i) => k.begriffe.map(text => ({ text, kat: i })));
+      for (let i = karten.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [karten[i], karten[j]] = [karten[j], karten[i]]; }
+
+      const s = { i: 0, y: 0, dauer: st.dauer, leben: st.leben, punkte: 0, serie: 0, besteSerie: 0, pause: 3, start: true, fehler: [], vorbei: false };
+
+      const kopf = el("div", "sort-kopf");
+      const anzeigePunkte = el("span", "sort-punkte"), anzeigeLeben = el("span", "sort-leben"), anzeigeFortschritt = el("span", "sort-fortschritt");
+      kopf.append(anzeigePunkte, anzeigeLeben, anzeigeFortschritt);
+      const arena = el("div", "sort-arena");
+      const karte = el("div", "sort-karte");
+      karte.setAttribute("aria-live", "polite");
+      const hinweis = el("div", "sort-hinweis");
+      arena.append(karte, hinweis);
+      const kisten = el("div", "sort-kisten");
+      kisten.style.gridTemplateColumns = `repeat(${kats.length}, 1fr)`;
+      const knoepfe = kats.map((name, i) => {
+        const b = el("button", "sort-kiste");
+        b.type = "button";
+        b.append(el("span", "sort-nr", String(i + 1)), el("span", "sort-name", name));
+        b.addEventListener("click", () => waehle(i));
+        kisten.append(b);
+        return b;
+      });
+      container.replaceChildren(kopf, arena, kisten);
+
+      function anzeigen() {
+        anzeigePunkte.textContent = `✔ ${s.punkte}${s.serie >= 3 ? `  🔥 ${s.serie}` : ""}`;
+        anzeigeLeben.textContent = "♥".repeat(Math.max(0, s.leben)) + "♡".repeat(Math.max(0, st.leben - s.leben));
+        anzeigeFortschritt.textContent = `Karte ${Math.min(s.i + 1, karten.length)} / ${karten.length}`;
+      }
+      function zeigeKarte() {
+        karte.className = "sort-karte";
+        karte.textContent = karten[s.i].text;
+        karte.style.setProperty("--py", "0px");
+        hinweis.textContent = "";
+        knoepfe.forEach(b => b.classList.remove("richtig", "falsch"));
+        s.y = 0;
+      }
+      function waehle(k) {
+        if (s.vorbei || s.pause > 0 || s.i >= karten.length) return;
+        const c = karten[s.i];
+        if (k === c.kat) {
+          s.punkte++; s.serie++; s.besteSerie = Math.max(s.besteSerie, s.serie);
+          s.dauer = Math.max(st.min, s.dauer * 0.95);
+          karte.classList.add("ok"); knoepfe[k].classList.add("richtig");
+          s.pause = 0.45;
+        } else fehler(k);
+        anzeigen();
+      }
+      function fehler(gewaehlt) {
+        const c = karten[s.i];
+        s.leben--; s.serie = 0;
+        s.fehler.push({ text: c.text, richtig: kats[c.kat], gewaehlt: gewaehlt === null ? null : kats[gewaehlt] });
+        karte.classList.add("nok");
+        knoepfe[c.kat].classList.add("richtig");
+        if (gewaehlt !== null) knoepfe[gewaehlt].classList.add("falsch");
+        hinweis.textContent = (gewaehlt === null ? "Zu spät! " : "") + `Richtig: ${kats[c.kat]}`;
+        s.pause = 1.8;
+      }
+      const tasten = (ev) => {
+        let k = -1;
+        if (/^(Digit|Numpad)[1-4]$/.test(ev.code)) k = Number(ev.code.slice(-1)) - 1;
+        else if (ev.code === "ArrowLeft") k = 0;
+        else if (ev.code === "ArrowRight") k = kats.length - 1;
+        if (k < 0 || k >= kats.length) return;
+        ev.preventDefault(); waehle(k);
+      };
+      window.addEventListener("keydown", tasten);
+
+      let rafId = 0, letzte = 0;
+      aktiv = {
+        beenden(abbruch) {
+          if (s.vorbei) return; s.vorbei = true; cancelAnimationFrame(rafId);
+          window.removeEventListener("keydown", tasten); aktiv = null;
+          fertig({ abgebrochen: !!abbruch, punkte: s.punkte, max: karten.length, fehler: s.fehler, leben: s.leben, besteSerie: s.besteSerie });
+        }
+      };
+      function schleife(t) {
+        if (s.vorbei) return;
+        if (!arena.isConnected) { aktiv && aktiv.beenden(true); return; }
+        const dt = letzte ? Math.min(0.05, (t - letzte) / 1000) : 0; letzte = t;
+        if (s.pause > 0) {
+          s.pause -= dt;
+          if (s.start) karte.textContent = s.pause > 0 ? `${Math.ceil(s.pause)}` : "";
+          if (s.pause <= 0) {
+            if (s.start) { s.start = false; karte.classList.remove("start"); }
+            else s.i++;
+            if (s.leben <= 0 || s.i >= karten.length) { anzeigen(); aktiv && aktiv.beenden(false); return; }
+            zeigeKarte(); anzeigen();
+          }
+        } else {
+          s.y += dt / s.dauer;
+          const weg = Math.max(0, arena.clientHeight - karte.offsetHeight - 52); // Platz für den Hinweis unten
+          karte.style.setProperty("--py", `${Math.round(Math.min(1, s.y) * weg)}px`);
+          if (s.y >= 1) { fehler(null); anzeigen(); }
+        }
+        rafId = requestAnimationFrame(schleife);
+      }
+      karte.classList.add("start");
+      hinweis.textContent = `Sortiere jede Karte in die richtige Kiste, bevor sie unten ankommt. Tippen oder Tasten 1–${kats.length}.`;
+      anzeigen();
+      rafId = requestAnimationFrame(schleife);
+    });
+  }
+
+  window.LernSpiel = { flug, faenger, jagd, turm, sortieren, stopp, version: "11" };
 })();

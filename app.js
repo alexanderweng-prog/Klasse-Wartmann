@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  window.LernappVersion = "10";
+  window.LernappVersion = "11";
 
   const { speicher, h, mischen, pruefeMaterial, parseDatei, herunterladen, K_MATERIAL, passwort } = window.Lernapp;
 
@@ -120,7 +120,7 @@
       h("button", { class: "btn btn-primary", type: "button", onclick: probetestStart }, "Probetest starten")) : null;
 
     const alleUebungen = (M.uebungen || []).length;
-    const spielFragen = spielPool().length;
+    const spielFragen = spielPool().length + sortierSaetze().length;
     const scfg = spielEinstellungen();
     const spielKarte = spielFragen ? h("article", { class: "card spiel-karte" },
       h("h3", {}, "🎮 Lernen & Spielen"),
@@ -350,6 +350,7 @@
     faenger: { name: "Bewertungs-Fänger", icon: "⭐", art: "Geschicklichkeit", einheit: "Sterne", text: "Echte Bewertungen fangen, gefälschte meiden." },
     jagd: { name: "Viren-Jagd", icon: "🦠", art: "Reaktion", einheit: "Viren", text: "Viren schnell antippen, Datenpakete in Ruhe lassen." },
     turm: { name: "Firewall-Verteidigung", icon: "🏰", art: "Strategie", einheit: "Wellen", text: "Baue Abwehr-Türme und schütze Globis Computer vor Viren-Wellen." },
+    sortieren: { name: "Sortier-Rennen", icon: "🗂️", art: "Lernspiel – ohne Fragen dazwischen", einheit: "% richtig", text: "Begriffe fallen herunter: Sortiere sie schnell in die richtige Kiste." },
     stadt: { name: "Globis Stadt", icon: "🏗️", art: "Ruhig, ohne Zeitdruck", einheit: "Münzen", text: "Mit verdienten Münzen eine eigene Stadt bauen. Sie bleibt gespeichert." }
   };
   const GEBAEUDE = [
@@ -370,6 +371,11 @@
       mittel: "Schneller und mehr Fakes.",
       schwer: "Sehr schnell, fast jede zweite Bewertung ist ein Fake."
     },
+    sortieren: {
+      leicht: "Karten fallen langsam, 5 Leben.",
+      mittel: "Schneller, 3 Leben.",
+      schwer: "Sehr schnell, 3 Leben."
+    },
     turm: {
       leicht: "Mehr Leben und Startmünzen, schwächere Viren.",
       mittel: "Ausgeglichen: Plane deine Türme gut.",
@@ -384,9 +390,13 @@
   const MIT_STUFEN = Object.keys(STUFEN_TEXT);
 
   const spielPool = () => (M.uebungen || []).filter(f => f.typ !== "offen");
+  const sortierSaetze = () => (Array.isArray(M.sortieren) ? M.sortieren : []).filter(s =>
+    s && Array.isArray(s.kategorien) && s.kategorien.length >= 2 && s.kategorien.every(k => k.name && Array.isArray(k.begriffe) && k.begriffe.length));
   function spielEinstellungen() {
     const s = M.spiel || {};
-    const spiele = (Array.isArray(s.spiele) ? s.spiele : Object.keys(SPIELE)).filter(id => SPIELE[id]);
+    let spiele = (Array.isArray(s.spiele) ? s.spiele : Object.keys(SPIELE)).filter(id => SPIELE[id]);
+    if (!sortierSaetze().length) spiele = spiele.filter(id => id !== "sortieren"); // ohne Sortieraufgaben kein Sortier-Rennen
+    if (!spielPool().length) spiele = spiele.filter(id => id === "sortieren");      // ohne Übungsfragen nur das Sortier-Rennen
     return {
       fragenProRunde: Math.max(1, Math.round(Number(s.fragenProRunde) || 3)),
       sekunden: Math.min(120, Math.max(10, Math.round(Number(s.sekunden) || 30))),
@@ -426,7 +436,7 @@
       const sp = SPIELE[id];
       const st = id === "stadt" || MIT_STUFEN.includes(id) ? null : spielStand(id);
       const stadt = id === "stadt" ? stadtStand() : null;
-      const stufenRekorde = MIT_STUFEN.includes(id) ? Object.keys(STUFEN).filter(k => spielStand(`${id}-${k}`).runden).map(k => `${STUFEN[k].name} ${spielStand(`${id}-${k}`).rekord}`) : [];
+      const stufenRekorde = MIT_STUFEN.includes(id) ? Object.keys(STUFEN).filter(k => spielStand(`${id}-${k}`).runden).map(k => `${STUFEN[k].name} ${spielStand(`${id}-${k}`).rekord}${id === "sortieren" ? " %" : ""}`) : [];
       const info = stufenRekorde.length ? `Rekord: ${stufenRekorde.join(" · ")}` :
         st && st.runden ? `Rekord: ${st.rekord} ${sp.einheit}` :
         stadt && stadt.felder.some(Boolean) ? `${stadt.felder.filter(Boolean).length} Gebäude gebaut` : "Noch nicht gespielt";
@@ -723,6 +733,57 @@
     }
     function neuesTurmSpiel() { td = TD.neuesSpiel(stufe); sitzung.energie = 0; frage(); }
 
+    // Sortier-Rennen: Lernspiel ohne Fragen dazwischen
+    let satz = null;
+    function satzWahl() {
+      const saetze = sortierSaetze();
+      zeige(h("div", { class: "stack" },
+        h("div", { class: "row between" },
+          h("button", { class: "btn btn-ghost", type: "button", onclick: spielStart }, "← Spiel wählen"),
+          h("span", { class: "muted" }, `${sp.icon} ${sp.name}`)),
+        sprechblase("Was möchtest du sortieren?", { klein: true }),
+        h("div", { class: "spiel-wahl-raster" }, saetze.map(x => {
+          const anzahl = x.kategorien.reduce((n, k) => n + k.begriffe.length, 0);
+          return h("button", { class: "spiel-wahl" + (satz === x ? " zuletzt" : ""), type: "button", onclick: () => { satz = x; stufenWahl(sortierRunde); } },
+            h("span", { class: "spiel-wahl-name" }, x.titel),
+            h("span", { class: "spiel-wahl-text" }, x.kategorien.map(k => k.name).join(" · ")),
+            h("span", { class: "spiel-wahl-info" }, `${anzahl} Begriffe`));
+        }))));
+    }
+    function sortierRunde() {
+      const buehne = h("div", { class: "sort-buehne" });
+      zeige(h("div", { class: "stack" }, kopf(`${sp.icon} ${satz.titel} · ${STUFEN[stufe].name}`), buehne));
+      window.LernSpiel.sortieren(buehne, { satz, stufe }).then(res => {
+        if (res.abgebrochen) return;
+        const quote = Math.round(100 * res.punkte / Math.max(1, res.max));
+        sitzung.runden++; sitzung.punkte += res.punkte; sitzung.richtig += res.punkte; sitzung.beantwortet += res.punkte + res.fehler.length;
+        const st = spielStand(rekordId());
+        const neuerRekord = quote > st.rekord && st.runden > 0;
+        st.rekord = Math.max(st.rekord, quote); st.total += res.punkte; st.runden++;
+        sichern();
+        const text = res.fehler.length === 0 ? "Perfekt! Alles richtig sortiert." :
+          res.leben <= 0 ? "Keine Leben mehr. Schau dir die Liste unten an und versuch es nochmals!" :
+          quote >= 75 ? "Gut sortiert! Schau dir die paar Fehler unten nochmals an." : "Das braucht noch Übung. Lies die Fehler unten genau durch.";
+        const liste = res.fehler.length ? h("article", { class: "card stack" },
+          h("h2", {}, "Das solltest du nochmals anschauen"),
+          h("ul", { class: "sort-fehler" }, res.fehler.map(f => h("li", {},
+            h("strong", {}, `«${f.text}»`), " gehört zu ", h("strong", { class: "sort-richtig" }, f.richtig),
+            h("span", { class: "muted" }, f.gewaehlt ? ` (du: ${f.gewaehlt})` : " (zu spät)"))))) : null;
+        zeige(h("div", { class: "stack" },
+          sprechblase((neuerRekord ? "Neuer Rekord! " : "") + text, { hopp: quote >= 75 }),
+          h("article", { class: "card resultat" },
+            h("p", { class: "muted" }, `${satz.titel} · Stufe ${STUFEN[stufe].name}`),
+            h("div", { class: "note-gross" }, `${res.punkte} / ${res.max}`),
+            h("p", {}, `richtig sortiert (${quote} %) · beste Serie: ${res.besteSerie} · Rekord: ${st.rekord} %`)),
+          liste,
+          h("div", { class: "row" },
+            h("button", { class: "btn btn-primary", type: "button", onclick: sortierRunde }, "Nochmals"),
+            sortierSaetze().length > 1 ? h("button", { class: "btn", type: "button", onclick: satzWahl }, "Andere Sortieraufgabe") : null,
+            h("button", { class: "btn", type: "button", onclick: () => stufenWahl(sortierRunde) }, `Stufe ändern (jetzt: ${STUFEN[stufe].name})`),
+            h("button", { class: "btn", type: "button", onclick: sitzungEnde }, "Spiel beenden"))));
+      });
+    }
+
     function sitzungEnde() {
       window.LernSpiel.stopp();
       const quote = sitzung.beantwortet ? Math.round(100 * sitzung.richtig / sitzung.beantwortet) : 0;
@@ -737,7 +798,10 @@
           h("button", { class: "btn", type: "button", onclick: startseite }, "Zur Übersicht"))));
     }
 
-    if (istTurm) stufenWahl(neuesTurmSpiel);
+    if (id === "sortieren") {
+      const saetze = sortierSaetze();
+      if (saetze.length > 1) satzWahl(); else { satz = saetze[0]; stufenWahl(sortierRunde); }
+    } else if (istTurm) stufenWahl(neuesTurmSpiel);
     else if (hatStufen) stufenWahl(frage); else frage();
   }
 
