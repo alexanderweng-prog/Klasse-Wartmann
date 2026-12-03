@@ -12,8 +12,8 @@
   let speicherTimer = null;
 
   const klon = (o) => JSON.parse(JSON.stringify(o));
-  const SPIEL_IDS = ["flug", "faenger", "jagd", "stadt"];
-  const SPIEL_NAMEN = { flug: "🚀 Globi-Flug (Geschicklichkeit)", faenger: "⭐ Bewertungs-Fänger (Geschicklichkeit)", jagd: "🦠 Viren-Jagd (Reaktion)", stadt: "🏗️ Globis Stadt (ruhig, ohne Zeitdruck)" };
+  const SPIEL_IDS = ["flug", "faenger", "jagd", "turm", "stadt"];
+  const SPIEL_NAMEN = { flug: "🚀 Globi-Flug (Geschicklichkeit)", faenger: "⭐ Bewertungs-Fänger (Geschicklichkeit)", jagd: "🦠 Viren-Jagd (Reaktion)", turm: "🏰 Firewall-Verteidigung (Strategie)", stadt: "🏗️ Globis Stadt (ruhig, ohne Zeitdruck)" };
   const neueId = () => "k" + Math.random().toString(36).slice(2, 8);
 
   function normalisieren(m) {
@@ -650,5 +650,5 @@ window.LERNINHALT = ${JSON.stringify(sauber(), null, 2)};
     window.scrollTo(0, scrollY);
   }
 
-  window.LernEditor = { oeffnen, version: "9" };
+  window.LernEditor = { oeffnen, version: "10" };
 })();

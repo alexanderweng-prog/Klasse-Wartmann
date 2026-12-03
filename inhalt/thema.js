@@ -37,7 +37,7 @@ window.LERNINHALT = {
   "spiel": {
     "fragenProRunde": 3,
     "sekunden": 30,
-    "spiele": ["flug", "faenger", "jagd", "stadt"]
+    "spiele": ["flug", "faenger", "jagd", "turm", "stadt"]
   },
 
   "kapitel": [

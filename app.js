@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  window.LernappVersion = "9";
+  window.LernappVersion = "10";
 
   const { speicher, h, mischen, pruefeMaterial, parseDatei, herunterladen, K_MATERIAL, passwort } = window.Lernapp;
 
@@ -349,6 +349,7 @@
     flug: { name: "Globi-Flug", icon: "🚀", art: "Geschicklichkeit", einheit: "Pakete", text: "Gedrückt halten zum Steigen. Pakete sammeln, Viren ausweichen." },
     faenger: { name: "Bewertungs-Fänger", icon: "⭐", art: "Geschicklichkeit", einheit: "Sterne", text: "Echte Bewertungen fangen, gefälschte meiden." },
     jagd: { name: "Viren-Jagd", icon: "🦠", art: "Reaktion", einheit: "Viren", text: "Viren schnell antippen, Datenpakete in Ruhe lassen." },
+    turm: { name: "Firewall-Verteidigung", icon: "🏰", art: "Strategie", einheit: "Wellen", text: "Baue Abwehr-Türme und schütze Globis Computer vor Viren-Wellen." },
     stadt: { name: "Globis Stadt", icon: "🏗️", art: "Ruhig, ohne Zeitdruck", einheit: "Münzen", text: "Mit verdienten Münzen eine eigene Stadt bauen. Sie bleibt gespeichert." }
   };
   const GEBAEUDE = [
@@ -368,6 +369,11 @@
       leicht: "Langsam fallende Bewertungen, nur wenige Fakes.",
       mittel: "Schneller und mehr Fakes.",
       schwer: "Sehr schnell, fast jede zweite Bewertung ist ein Fake."
+    },
+    turm: {
+      leicht: "Mehr Leben und Startmünzen, schwächere Viren.",
+      mittel: "Ausgeglichen: Plane deine Türme gut.",
+      schwer: "Wenig Leben, zähe und schnelle Viren."
     },
     jagd: {
       leicht: "Viren bleiben länger sichtbar, nur selten ein Datenpaket.",
@@ -444,6 +450,10 @@
     const cfg = spielEinstellungen();
     const pool = spielPool();
     const istStadt = id === "stadt";
+    const istTurm = id === "turm";
+    const TD = window.LernSpiel.turm;
+    const MUENZEN_PRO_ANTWORT = 2;
+    let td = null; // Zustand der Firewall-Verteidigung
     let warteschlange = mischen(pool);
     const sitzung = { energie: 0, richtig: 0, beantwortet: 0, punkte: 0, runden: 0 };
     const hatStufen = MIT_STUFEN.includes(id);
@@ -473,7 +483,8 @@
       return h("div", { class: "energie", role: "group", "aria-label": `Energie ${sitzung.energie} von ${n}` },
         h("span", { class: "energie-label" }, "⚡ Energie"),
         h("div", { class: "energie-zellen" }, Array.from({ length: n }, (_, i) => h("span", { class: i < sitzung.energie ? "voll" : "" }))),
-        h("span", { class: "muted" }, istStadt ? `🪙 ${stadtStand().muenzen} Münzen` : `${sp.icon} ${sitzung.punkte} ${sp.einheit}`));
+        h("span", { class: "muted" }, istStadt ? `🪙 ${stadtStand().muenzen} Münzen` :
+          istTurm ? `🪙 ${td.muenzen} · ♥ ${Math.max(0, td.leben)} · Welle ${td.welle}` : `${sp.icon} ${sitzung.punkte} ${sp.einheit}`));
     }
     function kopf(text) {
       return h("div", { class: "row between" },
@@ -498,15 +509,16 @@
         if (r.richtig) {
           sitzung.richtig++; sitzung.energie++;
           if (istStadt) { stadtStand().muenzen++; sitzung.punkte++; sichern(); }
+          if (istTurm) td.muenzen += MUENZEN_PRO_ANTWORT;
         } else warteschlange.splice(Math.min(3, warteschlange.length), 0, f); // kommt bald nochmals
         energieBox.replaceChildren(energieAnzeige());
-        const belohnung = istStadt ? "+1 Münze 🪙 " : "+1 Energie ⚡ ";
+        const belohnung = istStadt ? "+1 Münze 🪙 " : istTurm ? `+${MUENZEN_PRO_ANTWORT} Münzen 🪙 ` : "+1 Energie ⚡ ";
         feedback.replaceChildren(h("div", { class: "feedback " + (r.richtig ? "ok" : "nok") },
           h("strong", {}, r.richtig ? "Richtig! " + belohnung : "Nicht ganz. Diese Frage kommt später nochmals. "), f.erklaerung || ""));
         const bereit = sitzung.energie >= cfg.fragenProRunde;
         blaseBox.replaceChildren(sprechblase(bereit ? (istStadt ? "Energie voll! Zeit zum Bauen!" : "Energie voll! Bereit zum Spielen?") : (r.richtig ? lob() : trost()), { klein: true, hopp: r.richtig }));
-        weiter.textContent = bereit ? `${sp.icon} ${istStadt ? "Zur Stadt" : sp.name + " starten"}!` : "Nächste Frage →";
-        weiter.onclick = bereit ? (istStadt ? stadt : runde) : frage;
+        weiter.textContent = bereit ? `${sp.icon} ${istStadt ? "Zur Stadt" : istTurm ? "Zur Verteidigung" : sp.name + " starten"}!` : "Nächste Frage →";
+        weiter.onclick = bereit ? (istStadt ? stadt : istTurm ? () => verteidigung() : runde) : frage;
         weiter.hidden = false;
         weiter.focus();
       } }, "Prüfen");
@@ -592,6 +604,125 @@
     }
     function stadtNeu() { const y = window.scrollY; sitzung.runden--; stadt(); window.scrollTo(0, y); }
 
+    // Firewall-Verteidigung: Bauphase
+    let gewaehltTyp = null, gewaehlterTurm = null, tempo = 1;
+    const turmName = (k) => k === "hund" ? (begl.name || "Bläss") : TD.TYPEN[k].name;
+    function verteidigungNeu(text) { const y = window.scrollY; verteidigung(text); window.scrollTo(0, y); }
+    function verteidigung(text) {
+      const buehne = h("div", { class: "spiel-buehne" });
+      const n = cfg.fragenProRunde, bereit = sitzung.energie >= n;
+      const meldung = h("p", { class: "muted", role: "status" }, text ||
+        (gewaehltTyp ? `Tippe auf ein freies grünes Feld, um «${turmName(gewaehltTyp)}» zu bauen.` :
+          gewaehlterTurm ? "" : "Wähle unten einen Turm und tippe auf ein freies grünes Feld. Tippe auf einen Turm, um ihn zu verbessern."));
+      let info = null;
+      if (gewaehlterTurm) {
+        const t = gewaehlterTurm, up = TD.upgradePreis(t), wert = TD.verkaufWert(t);
+        info = h("div", { class: "card turm-info" },
+          h("strong", {}, `${TD.TYPEN[t.typ].icon} ${turmName(t.typ)} · Stufe ${t.stufe} von 3`),
+          h("div", { class: "row" },
+            up ? h("button", { class: "btn btn-primary", type: "button", disabled: td.muenzen < up, onclick: () => {
+              td.muenzen -= up; t.investiert += up; t.stufe++; verteidigungNeu(`${turmName(t.typ)} ist jetzt auf Stufe ${t.stufe}.`);
+            } }, `⬆️ Verbessern (🪙 ${up})`) : h("span", { class: "muted" }, "Höchste Stufe erreicht"),
+            h("button", { class: "btn", type: "button", onclick: () => {
+              td.muenzen += wert; td.tuerme = td.tuerme.filter(x => x !== t); gewaehlterTurm = null;
+              verteidigungNeu(`Verkauft: +${wert} ${wert === 1 ? "Münze" : "Münzen"}.`);
+            } }, `Verkaufen (+🪙 ${wert})`),
+            h("button", { class: "btn btn-ghost", type: "button", onclick: () => { gewaehlterTurm = null; verteidigungNeu(); } }, "Schliessen")));
+      }
+      const shop = h("div", { class: "stadt-shop turm-shop", role: "group", "aria-label": "Turm wählen" },
+        Object.entries(TD.TYPEN).map(([k, v]) => h("button", {
+          type: "button", class: "stadt-gebaeude" + (gewaehltTyp === k ? " aktiv" : ""), disabled: td.muenzen < v.preis,
+          "aria-pressed": String(gewaehltTyp === k),
+          onclick: () => {
+            gewaehltTyp = gewaehltTyp === k ? null : k; gewaehlterTurm = null; verteidigungNeu();
+            // Auf kleinen Bildschirmen liegt der Shop unter dem Spielfeld: zum Feld scrollen
+            const feld = document.querySelector(".spiel-buehne");
+            if (gewaehltTyp && feld && feld.getBoundingClientRect().top < 70) feld.scrollIntoView({ block: "center", behavior: "smooth" });
+          }
+        }, h("span", { class: "stadt-icon", "aria-hidden": "true" }, v.icon), h("span", {}, turmName(k)),
+          h("span", { class: "stadt-preis" }, `🪙 ${v.preis}`), h("span", { class: "turm-text" }, v.text))));
+      zeige(h("div", { class: "stack" },
+        kopf(`🏰 Firewall-Verteidigung · Stufe ${STUFEN[stufe].name}`),
+        h("div", { class: "row between" }, h("strong", {}, `🪙 ${td.muenzen} Münzen`), h("span", { class: "muted" }, `♥ ${Math.max(0, td.leben)} · nächste: Welle ${td.welle}`)),
+        buehne, meldung, info, shop,
+        h("div", { class: "row" },
+          h("button", { class: "btn btn-primary", type: "button", disabled: !bereit, onclick: welleStarten },
+            bereit ? `🌊 Welle ${td.welle} starten` : `🌊 Noch ${n - sitzung.energie} richtige Antwort(en) bis zur Welle`),
+          h("button", { class: "btn", type: "button", onclick: () => { gewaehltTyp = null; gewaehlterTurm = null; frage(); } }, "Fragen beantworten (mehr Münzen)"))));
+      TD.bau(buehne, td, {
+        bild: figurQuelle(), begleiter: hundQuelle(), typ: () => gewaehltTyp, auswahl: () => gewaehlterTurm,
+        onKlick: ({ sp: x, ze: y, turm, frei }) => {
+          if (turm) {
+            gewaehlterTurm = turm; gewaehltTyp = null; verteidigungNeu();
+            const box = document.querySelector(".turm-info");
+            if (box && box.getBoundingClientRect().bottom > window.innerHeight) box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+            return;
+          }
+          if (gewaehltTyp && frei) {
+            const v = TD.TYPEN[gewaehltTyp];
+            if (td.muenzen < v.preis) return;
+            td.muenzen -= v.preis;
+            td.tuerme.push({ typ: gewaehltTyp, sp: x, ze: y, stufe: 1, investiert: v.preis });
+            const gebaut = turmName(gewaehltTyp);
+            if (td.muenzen < v.preis) gewaehltTyp = null;
+            verteidigungNeu(`«${gebaut}» gebaut.`);
+          } else if (gewaehltTyp && !frei) verteidigungNeu("Hier kann man nicht bauen. Wähle ein freies grünes Feld neben der Datenleitung.");
+          else if (gewaehlterTurm) { gewaehlterTurm = null; verteidigungNeu(); }
+        }
+      });
+    }
+
+    // Firewall-Verteidigung: Welle
+    function welleStarten() {
+      sitzung.energie = 0; gewaehltTyp = null; gewaehlterTurm = null;
+      const buehne = h("div", { class: "spiel-buehne" });
+      const tempoBtn = h("button", { class: "btn", type: "button", onclick: () => {
+        tempo = tempo === 1 ? 2 : 1; tempoBtn.textContent = tempo === 1 ? "⏩ Schneller" : "▶️ Normales Tempo";
+      } }, tempo === 1 ? "⏩ Schneller" : "▶️ Normales Tempo");
+      zeige(h("div", { class: "stack" },
+        kopf(`🌊 Welle ${td.welle} läuft …`), buehne,
+        h("div", { class: "row between" }, h("span", { class: "muted" }, "Die Türme schiessen automatisch."), tempoBtn)));
+      TD.welle(buehne, td, { bild: figurQuelle(), begleiter: hundQuelle(), tempo: () => tempo }).then(res => {
+        if (res.abgebrochen) return;
+        const st = spielStand(rekordId());
+        if (res.ueberlebt) {
+          const geschafft = td.welle; td.welle++;
+          const bonus = TD.wellenBonus(td); td.muenzen += bonus;
+          const neuerRekord = geschafft > st.rekord && st.runden > 0;
+          sitzung.punkte = geschafft; sitzung.runden++;
+          st.rekord = Math.max(st.rekord, geschafft); st.total = Math.max(st.total, geschafft); st.runden++;
+          sichern();
+          zeige(h("div", { class: "stack" },
+            sprechblase(`${neuerRekord ? "Neuer Rekord! " : ""}Welle ${geschafft} abgewehrt! ` +
+              (res.verloren ? `${res.verloren} ${res.verloren === 1 ? "Leben" : "Leben"} verloren. ` : "Kein einziger Virus ist durchgekommen! ") +
+              `+${bonus} Bonus-Münzen.`, { hopp: true }),
+            h("article", { class: "card resultat" },
+              h("p", { class: "muted" }, `Stufe ${STUFEN[stufe].name}`),
+              h("div", { class: "note-gross" }, `🏰 ${geschafft}`),
+              h("p", {}, `${geschafft === 1 ? "Welle" : "Wellen"} abgewehrt · ♥ ${td.leben} · 🪙 ${td.muenzen} · Rekord: ${st.rekord}`)),
+            h("div", { class: "row" },
+              h("button", { class: "btn btn-primary", type: "button", onclick: frage }, "Weiter Fragen beantworten"),
+              h("button", { class: "btn", type: "button", onclick: () => verteidigung() }, "Türme ansehen"),
+              h("button", { class: "btn", type: "button", onclick: sitzungEnde }, "Spiel beenden"))));
+        } else {
+          const geschafft = td.welle - 1;
+          const neuerRekord = geschafft > st.rekord && st.runden > 0;
+          st.rekord = Math.max(st.rekord, geschafft); st.runden++; sichern();
+          sitzung.punkte = geschafft;
+          zeige(h("div", { class: "stack" },
+            sprechblase(`Oh nein, die Viren haben Globis Computer erreicht! ${geschafft ? `Du hast ${geschafft} ${geschafft === 1 ? "Welle" : "Wellen"} abgewehrt.` : ""}${neuerRekord ? " Das ist ein neuer Rekord!" : ""}`, { hopp: false }),
+            h("article", { class: "card resultat" },
+              h("p", { class: "muted" }, `Spiel vorbei · Stufe ${STUFEN[stufe].name}`),
+              h("div", { class: "note-gross" }, `🏰 ${geschafft}`),
+              h("p", {}, `Rekord: ${st.rekord} ${st.rekord === 1 ? "Welle" : "Wellen"}`)),
+            h("div", { class: "row" },
+              h("button", { class: "btn btn-primary", type: "button", onclick: () => stufenWahl(neuesTurmSpiel) }, "Neues Spiel"),
+              h("button", { class: "btn", type: "button", onclick: sitzungEnde }, "Spiel beenden"))));
+        }
+      });
+    }
+    function neuesTurmSpiel() { td = TD.neuesSpiel(stufe); sitzung.energie = 0; frage(); }
+
     function sitzungEnde() {
       window.LernSpiel.stopp();
       const quote = sitzung.beantwortet ? Math.round(100 * sitzung.richtig / sitzung.beantwortet) : 0;
@@ -600,13 +731,14 @@
         h("article", { class: "card resultat" },
           h("p", { class: "muted" }, `${sp.icon} ${sp.name}`),
           h("div", { class: "note-gross" }, istStadt ? `🪙 ${sitzung.punkte}` : `${sp.icon} ${sitzung.punkte}`),
-          h("p", {}, istStadt ? `${sitzung.punkte} Münzen verdient` : `${sitzung.runden} ${sitzung.runden === 1 ? "Runde" : "Runden"} · ${sitzung.richtig} richtige Antworten`)),
+          h("p", {}, istStadt ? `${sitzung.punkte} Münzen verdient` : istTurm ? `${sitzung.punkte} ${sitzung.punkte === 1 ? "Welle" : "Wellen"} abgewehrt · ${sitzung.richtig} richtige Antworten` : `${sitzung.runden} ${sitzung.runden === 1 ? "Runde" : "Runden"} · ${sitzung.richtig} richtige Antworten`)),
         h("div", { class: "row" },
           h("button", { class: "btn btn-primary", type: "button", onclick: spielStart }, "Anderes Spiel wählen"),
           h("button", { class: "btn", type: "button", onclick: startseite }, "Zur Übersicht"))));
     }
 
-    if (hatStufen) stufenWahl(frage); else frage();
+    if (istTurm) stufenWahl(neuesTurmSpiel);
+    else if (hatStufen) stufenWahl(frage); else frage();
   }
 
   // ---------- Probetest ----------

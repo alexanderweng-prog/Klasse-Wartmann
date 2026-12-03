@@ -20,14 +20,15 @@
   }
 
   // ---------- Zeichen-Hilfen, die mehrere Spiele nutzen ----------
-  function zeichneVirus(ctx, x, y, r, drehung) {
+  function zeichneVirus(ctx, x, y, r, drehung, farbe) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(drehung || 0);
-    ctx.fillStyle = "#c62828";
+    ctx.fillStyle = farbe || "#c62828";
     for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4;
       ctx.beginPath(); ctx.arc(Math.cos(a) * r * 1.15, Math.sin(a) * r * 1.15, r * 0.22, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = "#e53935"; ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fillStyle = farbe || "#e53935"; ctx.fill();
+    if (farbe) { ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 0, Math.PI * 2); ctx.fill(); }
     ctx.fillStyle = "#ffcdd2";
     ctx.beginPath(); ctx.arc(-r * .35, -r * .2, r * .2, 0, Math.PI * 2); ctx.arc(r * .35, -r * .2, r * .2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
@@ -447,5 +448,316 @@
     });
   }
 
-  window.LernSpiel = { flug, faenger, jagd, stopp, version: "9" };
+  // ---------- Spiel 4: Firewall-Verteidigung (Turmverteidigung) ----------
+  // Viren laufen über eine Datenleitung zu Globis Computer. Türme werden mit Münzen aus
+  // richtigen Antworten gebaut. Das Spiel besteht aus Bauphase (statisch) und Wellen (animiert).
+  const TURM_TYPEN = {
+    firewall: { name: "Firewall", icon: "🧱", preis: 3, reichweite: 1.7, takt: 1.0, schaden: 1.1, farbe: "#ef6c00", text: "Günstig und solide" },
+    scanner: { name: "Virenscanner", icon: "🔍", preis: 5, reichweite: 2.7, takt: 0.55, schaden: 2.6, farbe: "#42a5f5", text: "Grosse Reichweite, starker Schuss" },
+    turbo: { name: "Turbo-Filter", icon: "⚡", preis: 7, reichweite: 1.5, takt: 3.2, schaden: 0.75, farbe: "#fdd835", text: "Schiesst sehr schnell" },
+    hund: { name: "Bläss", icon: "🐕", preis: 4, reichweite: 1.6, takt: 0, schaden: 0, bremse: 0.5, farbe: "#e8b878", text: "Bellt und bremst Viren" }
+  };
+  const TURM_STUFEN = {
+    leicht: { leben: 15, start: 10, hp: 0.7, tempo: 0.85, anzahl: 0.8, bonus: 3 },
+    mittel: { leben: 10, start: 8, hp: 1, tempo: 1, anzahl: 1, bonus: 2 },
+    schwer: { leben: 8, start: 9, hp: 1.25, tempo: 1.12, anzahl: 1.15, bonus: 1 }
+  };
+  const GEGNER = {
+    virus: { hp: 3, v: 1.1, r: 0.27, schaden: 1, farbe: "#e53935" },
+    wurm: { hp: 2, v: 1.9, r: 0.21, schaden: 1, farbe: "#43a047" },
+    trojaner: { hp: 9, v: 0.72, r: 0.34, schaden: 2, farbe: "#8e24aa" },
+    boss: { hp: 32, v: 0.55, r: 0.44, schaden: 5, farbe: "#b71c1c" }
+  };
+  // Wege als Wegpunkte (Zellmitten); der erste Punkt liegt ausserhalb des Feldes, der letzte ist Globis Computer
+  const TURM_KARTEN = {
+    quer: { sp: 12, ze: 7, weg: [[-1, 1], [3, 1], [3, 5], [7, 5], [7, 1], [10, 1], [10, 4], [11, 4]] },
+    hoch: { sp: 7, ze: 10, weg: [[1, -1], [1, 2], [5, 2], [5, 5], [1, 5], [1, 8], [5, 8], [5, 9]] }
+  };
+  const turmWert = (t, key) => {
+    const T = TURM_TYPEN[t.typ], s = t.stufe - 1;
+    if (key === "schaden") return T.schaden * (1 + 0.6 * s);
+    if (key === "reichweite") return T.reichweite * (1 + 0.12 * s);
+    if (key === "takt") return T.takt * (1 + 0.25 * s);
+    if (key === "bremse") return Math.max(0.3, (T.bremse || 1) - 0.08 * s);
+    return 0;
+  };
+  const upgradePreis = (t) => t.stufe >= 3 ? null : Math.round(TURM_TYPEN[t.typ].preis * (t.stufe === 1 ? 1.2 : 1.8));
+  const verkaufWert = (t) => Math.floor(t.investiert / 2);
+
+  function wegZellen(karte) {
+    const set = new Set();
+    for (let i = 1; i < karte.weg.length; i++) {
+      const [x1, y1] = karte.weg[i - 1], [x2, y2] = karte.weg[i];
+      const n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
+      for (let k = 0; k <= n; k++) {
+        const x = x1 + Math.sign(x2 - x1) * k, y = y1 + Math.sign(y2 - y1) * k;
+        if (x >= 0 && y >= 0 && x < karte.sp && y < karte.ze) set.add(x + "," + y);
+      }
+    }
+    return set;
+  }
+
+  function neuesTurmSpiel(stufe) {
+    const st = TURM_STUFEN[stufe] || TURM_STUFEN.mittel;
+    return { stufe, leben: st.leben, maxLeben: st.leben, muenzen: st.start, welle: 1, tuerme: [], layout: null };
+  }
+
+  function wellenGegner(w, st) {
+    const n = Math.min(40, Math.round((4 + w * 1.6) * st.anzahl));
+    const liste = [];
+    for (let i = 0; i < n; i++) {
+      let art = "virus";
+      if (w >= 2 && i % 4 === 3) art = "wurm";
+      if (w >= 3 && i % 6 === 5) art = "trojaner";
+      if (w % 5 === 0 && i === n - 1) art = "boss";
+      const g = GEGNER[art];
+      const hp = g.hp * Math.pow(1.17, w - 1) * st.hp; // jede Welle 17 % zäher
+      liste.push({ art, hp, max: hp, v: g.v * st.tempo, r: g.r, schaden: g.schaden, farbe: g.farbe, start: i * 0.75, dist: 0, aktiv: false, weg: false, dreh: Math.random() * 6 });
+    }
+    return liste;
+  }
+
+  // Gemeinsamer Aufbau von Spielfeld und Zeichnen für Bau- und Wellenphase
+  async function turmFeld(container, spiel, bildSrc, hundSrc) {
+    if (!spiel.layout) spiel.layout = (container.clientWidth || 600) < 560 ? "hoch" : "quer";
+    const karte = TURM_KARTEN[spiel.layout];
+    const breite = Math.max(300, Math.min(720, container.clientWidth || 600));
+    const zelle = Math.floor(breite / karte.sp);
+    const oben = 34;
+    const B = zelle * karte.sp, H = zelle * karte.ze + oben;
+    const canvas = document.createElement("canvas");
+    canvas.className = "spiel-canvas";
+    canvas.style.aspectRatio = `${B} / ${H}`;
+    canvas.tabIndex = 0;
+    container.replaceChildren(canvas);
+    const ctx = canvas.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = B * dpr; canvas.height = H * dpr; ctx.scale(dpr, dpr);
+    const [figur, hund] = await Promise.all([ladeBild(bildSrc), ladeBild(hundSrc)]);
+    const wege = wegZellen(karte);
+    const px = (cx) => (cx + 0.5) * zelle;
+    const py = (cy) => oben + (cy + 0.5) * zelle;
+    // Weglänge in Zellen und Position entlang des Wegs
+    const abschnitte = [];
+    let gesamt = 0;
+    for (let i = 1; i < karte.weg.length; i++) {
+      const a = karte.weg[i - 1], b = karte.weg[i];
+      const l = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
+      abschnitte.push({ a, b, l, ab: gesamt }); gesamt += l;
+    }
+    const position = (dist) => {
+      for (const s of abschnitte) {
+        if (dist <= s.ab + s.l) {
+          const t = s.l ? (dist - s.ab) / s.l : 0;
+          return { x: s.a[0] + (s.b[0] - s.a[0]) * t, y: s.a[1] + (s.b[1] - s.a[1]) * t };
+        }
+      }
+      const z = karte.weg[karte.weg.length - 1]; return { x: z[0], y: z[1] };
+    };
+    const ziel = karte.weg[karte.weg.length - 1];
+
+    function zeichneTurm(t, schiesst) {
+      const T = TURM_TYPEN[t.typ];
+      const x = px(t.sp), y = py(t.ze), r = zelle * 0.42;
+      ctx.save(); ctx.translate(x, y);
+      ctx.fillStyle = "#26324a"; ctx.fillRect(-r, -r, r * 2, r * 2);
+      ctx.strokeStyle = T.farbe; ctx.lineWidth = 2; ctx.strokeRect(-r, -r, r * 2, r * 2);
+      if (t.typ === "hund" && hund) {
+        const hh = r * 1.7, hb = hh * hund.naturalWidth / hund.naturalHeight;
+        ctx.drawImage(hund, -hb / 2, -hh / 2, hb, hh);
+      } else if (t.typ === "firewall") {
+        ctx.fillStyle = T.farbe;
+        const bw = r * 0.62, bh = r * 0.34;
+        for (let row = 0; row < 3; row++) for (let c = -1; c <= 1; c++) {
+          const off = row % 2 ? bw / 2 : 0;
+          const bx = c * (bw + 2) - bw / 2 + off, by = -r * 0.62 + row * (bh + 2);
+          if (bx > -r && bx + bw < r + 1) ctx.fillRect(bx, by, bw, bh);
+        }
+      } else if (t.typ === "scanner") {
+        ctx.strokeStyle = T.farbe; ctx.lineWidth = Math.max(2, r * 0.18);
+        ctx.beginPath(); ctx.arc(-r * 0.12, -r * 0.12, r * 0.42, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(r * 0.18, r * 0.18); ctx.lineTo(r * 0.62, r * 0.62); ctx.stroke();
+      } else if (t.typ === "turbo") {
+        ctx.fillStyle = T.farbe; ctx.beginPath();
+        ctx.moveTo(r * 0.15, -r * 0.75); ctx.lineTo(-r * 0.45, r * 0.08); ctx.lineTo(-r * 0.02, r * 0.08);
+        ctx.lineTo(-r * 0.2, r * 0.75); ctx.lineTo(r * 0.45, -r * 0.1); ctx.lineTo(r * 0.02, -r * 0.1); ctx.closePath(); ctx.fill();
+      } else { ctx.fillStyle = T.farbe; ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2); ctx.fill(); }
+      // Ausbaustufe als Punkte
+      ctx.fillStyle = "#fff";
+      for (let i = 0; i < t.stufe; i++) { ctx.beginPath(); ctx.arc(-r + 5 + i * 7, r - 5, 2.4, 0, Math.PI * 2); ctx.fill(); }
+      if (schiesst) { ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fillRect(-r, -r, r * 2, r * 2); }
+      ctx.restore();
+    }
+
+    function zeichneFeld({ gegner = [], schuesse = [], auswahl = null, vorschau = null, hundZeit = 0, text = "" }) {
+      ctx.fillStyle = "#16301f"; ctx.fillRect(0, 0, B, H);
+      // Raster
+      for (let y = 0; y < karte.ze; y++) for (let x = 0; x < karte.sp; x++) {
+        if (wege.has(x + "," + y)) continue;
+        ctx.fillStyle = (x + y) % 2 ? "#1d3b27" : "#1a3524";
+        ctx.fillRect(x * zelle, oben + y * zelle, zelle, zelle);
+      }
+      // Datenleitung
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.strokeStyle = "#0e1a33"; ctx.lineWidth = zelle * 0.86;
+      ctx.beginPath(); karte.weg.forEach(([x, y], i) => i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))); ctx.stroke();
+      ctx.strokeStyle = "rgba(100, 160, 255, .35)"; ctx.lineWidth = 2; ctx.setLineDash([6, 8]);
+      ctx.beginPath(); karte.weg.forEach(([x, y], i) => i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))); ctx.stroke();
+      ctx.setLineDash([]);
+      // Ziel: Globis Computer
+      const zx = px(ziel[0]), zy = py(ziel[1]), m = zelle * 0.4;
+      ctx.fillStyle = "#c9d3e3"; ctx.fillRect(zx - m, zy - m * 0.8, m * 2, m * 1.3);
+      ctx.fillStyle = "#1f5fd1"; ctx.fillRect(zx - m + 3, zy - m * 0.8 + 3, m * 2 - 6, m * 1.3 - 6);
+      ctx.fillStyle = "#c9d3e3"; ctx.fillRect(zx - m * 0.2, zy + m * 0.5, m * 0.4, m * 0.35);
+      if (figur) {
+        const fh = zelle * 0.95, fb = fh * figur.naturalWidth / figur.naturalHeight;
+        const gx = ziel[0] > 0 ? zx - zelle * 0.75 : zx + zelle * 0.75;
+        ctx.drawImage(figur, gx - fb / 2, zy - fh / 2, fb, fh);
+      }
+      // Reichweite der Auswahl / Vorschau
+      const ring = (t) => {
+        ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(px(t.sp), py(t.ze), turmWert(t, "reichweite") * zelle, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      };
+      if (auswahl) ring(auswahl);
+      if (vorschau) ring(vorschau);
+      // Bläss bellt: pulsierender Ring
+      for (const t of spiel.tuerme) if (t.typ === "hund" && hundZeit) {
+        const rr = turmWert(t, "reichweite") * zelle * (0.6 + 0.4 * ((hundZeit * 1.5) % 1));
+        ctx.strokeStyle = `rgba(232, 184, 120, ${0.5 - 0.4 * ((hundZeit * 1.5) % 1)})`; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(px(t.sp), py(t.ze), rr, 0, Math.PI * 2); ctx.stroke();
+      }
+      for (const t of spiel.tuerme) zeichneTurm(t, t.blitz > 0);
+      // Gegner mit Lebensbalken
+      for (const g of gegner) {
+        if (!g.aktiv || g.weg) continue;
+        const p = position(g.dist), x = px(p.x), y = py(p.y), r = g.r * zelle;
+        zeichneVirus(ctx, x, y, r, g.dreh, g.farbe);
+        ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(x - r, y - r - 9, r * 2, 4);
+        ctx.fillStyle = g.gebremst ? "#e8b878" : "#81c784"; ctx.fillRect(x - r, y - r - 9, r * 2 * Math.max(0, g.hp / g.max), 4);
+      }
+      for (const s of schuesse) {
+        ctx.strokeStyle = s.farbe; ctx.globalAlpha = Math.min(1, s.t * 10); ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      // Anzeige oben
+      ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(0, 0, B, oben);
+      ctx.font = "bold 16px system-ui, sans-serif"; ctx.textBaseline = "middle";
+      ctx.textAlign = "left"; ctx.fillStyle = "#90caf9"; ctx.fillText(`Welle ${spiel.welle}`, 10, 18);
+      ctx.textAlign = "center"; ctx.fillStyle = "#ff8a80"; ctx.fillText(`♥ ${Math.max(0, spiel.leben)}`, B / 2, 18);
+      ctx.textAlign = "right"; ctx.fillStyle = "#f5b83d"; ctx.fillText(text || `Münzen: ${spiel.muenzen}`, B - 10, 18);
+    }
+
+    const zelleBei = (ev) => {
+      const r = canvas.getBoundingClientRect();
+      const x = (ev.clientX - r.left) * B / r.width, y = (ev.clientY - r.top) * H / r.height - oben;
+      if (y < 0) return null;
+      return { sp: Math.floor(x / zelle), ze: Math.floor(y / zelle) };
+    };
+    const frei = (sp, ze) => sp >= 0 && ze >= 0 && sp < karte.sp && ze < karte.ze && !wege.has(sp + "," + ze) &&
+      !(sp === ziel[0] && ze === ziel[1]) && !spiel.tuerme.some(t => t.sp === sp && t.ze === ze);
+    return { canvas, ctx, karte, zelle, B, H, px, py, position, gesamt, zeichneFeld, zelleBei, frei };
+  }
+
+  // Bauphase: Klick auf ein Feld meldet { sp, ze, turm }
+  async function turmBau(container, spiel, { bild = "", begleiter = "", onKlick, auswahl, typ } = {}) {
+    stopp();
+    const f = await turmFeld(container, spiel, bild, begleiter);
+    let vorschau = null;
+    const neu = () => f.zeichneFeld({ auswahl: auswahl ? auswahl() : null, vorschau });
+    f.canvas.addEventListener("pointermove", (ev) => {
+      const z = f.zelleBei(ev); const gew = typ ? typ() : null;
+      vorschau = z && gew && f.frei(z.sp, z.ze) ? { typ: gew, stufe: 1, sp: z.sp, ze: z.ze } : null;
+      neu();
+    });
+    f.canvas.addEventListener("pointerleave", () => { vorschau = null; neu(); });
+    f.canvas.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      const z = f.zelleBei(ev); if (!z || !onKlick) return;
+      const turm = spiel.tuerme.find(t => t.sp === z.sp && t.ze === z.ze) || null;
+      onKlick({ sp: z.sp, ze: z.ze, turm, frei: f.frei(z.sp, z.ze) });
+    });
+    neu();
+    return { neu };
+  }
+
+  // Wellenphase: läuft, bis alle Gegner besiegt sind oder keine Leben mehr da sind
+  function turmWelle(container, spiel, { bild = "", begleiter = "", tempo = () => 1 } = {}) {
+    stopp();
+    return new Promise(async (fertig) => {
+      const f = await turmFeld(container, spiel, bild, begleiter);
+      const st = TURM_STUFEN[spiel.stufe] || TURM_STUFEN.mittel;
+      const gegner = wellenGegner(spiel.welle, st);
+      let schuesse = [], zeit = 0, rafId = 0, letzte = 0, vorbei = false, besiegt = 0;
+      const lebenVorher = spiel.leben;
+      for (const t of spiel.tuerme) t.abkuehlung = 0.2;
+      aktiv = {
+        beenden(abbruch) {
+          if (vorbei) return; vorbei = true; cancelAnimationFrame(rafId); aktiv = null;
+          fertig({ abgebrochen: !!abbruch, verloren: lebenVorher - spiel.leben, besiegt, ueberlebt: spiel.leben > 0 });
+        }
+      };
+      function update(dt) {
+        zeit += dt;
+        // Bremse durch Bläss
+        for (const g of gegner) g.gebremst = false;
+        for (const t of spiel.tuerme) if (t.typ === "hund") {
+          const rw = turmWert(t, "reichweite");
+          for (const g of gegner) if (g.aktiv && !g.weg) {
+            const p = f.position(g.dist);
+            if (Math.hypot(p.x - t.sp, p.y - t.ze) <= rw) g.gebremst = Math.min(g.gebremst || 1, turmWert(t, "bremse"));
+          }
+        }
+        for (const g of gegner) {
+          if (g.weg) continue;
+          if (!g.aktiv) { if (zeit >= g.start) g.aktiv = true; else continue; }
+          g.dist += g.v * (g.gebremst || 1) * dt; g.dreh += dt * 2;
+          if (g.dist >= f.gesamt) { g.weg = true; spiel.leben -= g.schaden; }
+        }
+        for (const t of spiel.tuerme) {
+          if (t.blitz > 0) t.blitz -= dt;
+          if (t.typ === "hund") continue;
+          t.abkuehlung -= dt;
+          if (t.abkuehlung > 0) continue;
+          const rw = turmWert(t, "reichweite");
+          let ziel = null;
+          for (const g of gegner) {
+            if (!g.aktiv || g.weg) continue;
+            const p = f.position(g.dist);
+            if (Math.hypot(p.x - t.sp, p.y - t.ze) <= rw && (!ziel || g.dist > ziel.dist)) ziel = g;
+          }
+          if (!ziel) continue;
+          t.abkuehlung = 1 / turmWert(t, "takt"); t.blitz = 0.08;
+          ziel.hp -= turmWert(t, "schaden");
+          const p = f.position(ziel.dist);
+          schuesse.push({ x1: f.px(t.sp), y1: f.py(t.ze), x2: f.px(p.x), y2: f.py(p.y), t: 0.1, farbe: TURM_TYPEN[t.typ].farbe });
+          if (ziel.hp <= 0) { ziel.weg = true; besiegt++; }
+        }
+        for (const s of schuesse) s.t -= dt;
+        schuesse = schuesse.filter(s => s.t > 0);
+      }
+      function schleife(t) {
+        if (vorbei) return;
+        if (!f.canvas.isConnected) { aktiv && aktiv.beenden(true); return; }
+        const dt = letzte ? Math.min(0.05, (t - letzte) / 1000) : 0; letzte = t;
+        const faktor = tempo();
+        for (let i = 0; i < faktor; i++) update(dt);
+        const rest = gegner.filter(g => !g.weg).length;
+        f.zeichneFeld({ gegner, schuesse, hundZeit: zeit, text: `Viren: ${rest}` });
+        if (spiel.leben <= 0 || rest === 0) { aktiv && aktiv.beenden(false); return; }
+        rafId = requestAnimationFrame(schleife);
+      }
+      rafId = requestAnimationFrame(schleife);
+    });
+  }
+
+  const turm = {
+    TYPEN: TURM_TYPEN, STUFEN: TURM_STUFEN,
+    neuesSpiel: neuesTurmSpiel, bau: turmBau, welle: turmWelle, upgradePreis, verkaufWert,
+    wellenBonus: (spiel) => (TURM_STUFEN[spiel.stufe] || TURM_STUFEN.mittel).bonus,
+    _wellenGegner: wellenGegner
+  };
+
+  window.LernSpiel = { flug, faenger, jagd, turm, stopp, version: "10" };
 })();

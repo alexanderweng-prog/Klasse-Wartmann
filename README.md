@@ -18,6 +18,9 @@ Funktionen:
   - 🚀 **Globi-Flug** (Geschicklichkeit): gedrückt halten = steigen, Pakete sammeln, Viren ausweichen
   - ⭐ **Bewertungs-Fänger** (Geschicklichkeit): echte Bewertungen (Sterne) fangen, «FAKE» meiden; Maus/Finger oder ← →
   - 🦠 **Viren-Jagd** (Reaktion): Viren auf den Bildschirmen antippen, Datenpakete nicht; drei Stufen (Leicht, Mittel, Schwer mit 16 Bildschirmen), Rekorde pro Stufe; bei Leicht und Mittel auch mit Tasten 1–9
+  - 🏰 **Firewall-Verteidigung** (Strategie): Viren-Wellen laufen über eine Datenleitung zu Globis Computer. Jede richtige Antwort bringt 2 Münzen für Abwehrtürme
+    (🧱 Firewall, 🔍 Virenscanner, ⚡ Turbo-Filter, 🐕 Bläss bremst Viren); Türme lassen sich zweimal verbessern oder verkaufen. Die Viren werden mit jeder Welle zäher,
+    ab Welle 2 kommen Würmer, ab Welle 3 Trojaner, alle 5 Wellen ein Endgegner. Rekord = abgewehrte Wellen pro Stufe.
   - 🏗️ **Globis Stadt** (ruhig, ohne Zeitdruck): jede richtige Antwort = 1 Münze, damit Gebäude bauen; die Stadt bleibt gespeichert
 
   Im Editor unter «Allgemein» stellst du ein: Antworten pro Runde, Rundendauer und welche Spiele zur Auswahl stehen.
