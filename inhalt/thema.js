@@ -23,6 +23,11 @@ window.LERNINHALT = {
     "trost": ["Fast! Lies die Erklärung nochmals.", "Kein Problem, aus Fehlern lernt man.", "Knapp daneben – probier's beim nächsten Mal."]
   },
 
+  "lehrperson": {
+    "salz": "abda51460737e63a3def6c11",
+    "pruefwert": "2446dfcda468b51b7db1362a9173872f065bab025e42dbb2c5678bb3645d9b27"
+  },
+
   "begleiter": {
     "name": "Bläss",
     "bild": "",
