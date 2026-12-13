@@ -4,9 +4,10 @@
 
   const { speicher, h, mischen, pruefeMaterial, parseDatei, herunterladen, K_MATERIAL, passwort } = window.Lernapp;
 
-  const eigenesMaterial = speicher.lesen(K_MATERIAL, null);
-  const M = (eigenesMaterial && !pruefeMaterial(eigenesMaterial).length) ? eigenesMaterial : window.LERNINHALT;
-  const materialQuelle = M === eigenesMaterial ? "eigenes" : "standard";
+  // Inhalt kommt nur aus inhalt/thema.js (Änderungen nur über die Planungs-App).
+  // Früher im Browser gespeichertes eigenes Material wird entfernt.
+  speicher.loeschen(K_MATERIAL);
+  const M = window.LERNINHALT;
 
   // Fortschritt pro Material getrennt speichern
   // Schlüssel aus Fach und Stufe: neue Kapitel oder ein neuer Thementitel löschen den Fortschritt nicht.
@@ -1019,10 +1020,8 @@
   const merkeOffen = (an) => { try { an ? sessionStorage.setItem(K_OFFEN, lpSchutz.pruefwert) : sessionStorage.removeItem(K_OFFEN); } catch { /* ignorieren */ } };
 
   function lpOeffnen() {
-    document.getElementById("lp-quelle").textContent = (materialQuelle === "eigenes"
-      ? `Aktiv: eigenes Material «${M.titel}» (in diesem Browser gespeichert).`
-      : `Aktiv: Standardmaterial aus inhalt/thema.js («${M.titel}»).`) +
-      (lpSchutz ? "" : " Achtung: Kein Passwort festgelegt – im Editor unter «Allgemein» einrichten.");
+    document.getElementById("lp-quelle").textContent = `Aktiv: «${M.titel}» aus inhalt/thema.js.` +
+      (lpSchutz ? "" : " Achtung: Kein Passwort festgelegt.");
     document.getElementById("lp-sperren").hidden = !lpSchutz;
     melde("");
     dlg.showModal();
@@ -1054,40 +1053,6 @@
     }, 30);
   });
   document.getElementById("lp-sperren").addEventListener("click", () => { merkeOffen(false); dlg.close(); });
-  document.getElementById("lp-datei").addEventListener("change", async (e) => {
-    const datei = e.target.files[0];
-    if (!datei) return;
-    try {
-      const daten = parseDatei(await datei.text());
-      const fehler = pruefeMaterial(daten);
-      if (fehler.length) { melde("Fehler im Material: " + fehler.slice(0, 5).join(" "), "fehler"); return; }
-      if (!daten.lehrperson && lpSchutz) daten.lehrperson = lpSchutz; // Passwortschutz bleibt erhalten
-      if (!speicher.schreiben(K_MATERIAL, daten)) {
-        melde("Der Browser erlaubt kein Speichern. Ersetze stattdessen die Datei inhalt/thema.js.", "fehler"); return;
-      }
-      melde(`«${daten.titel}» geladen. Die App startet neu …`, "ok");
-      setTimeout(() => location.reload(), 900);
-    } catch (err) {
-      melde("Die Datei konnte nicht gelesen werden (kein gültiges JSON): " + err.message, "fehler");
-    } finally { e.target.value = ""; }
-  });
-  document.getElementById("lp-export").addEventListener("click", () => {
-    herunterladen(JSON.stringify(M, null, 2), "lernmaterial.json", "application/json");
-  });
-  document.getElementById("lp-editor").addEventListener("click", () => {
-    if (!window.LernEditor || window.LernEditor.version !== window.LernappVersion) {
-      melde("Der Editor konnte nicht geladen werden: Die Datei editor.js fehlt oder ist veraltet. Lade alle Dateien der App neu herunter und lade die Seite neu (Mac: Cmd + Shift + R, Windows: Ctrl + F5).", "fehler");
-      return;
-    }
-    dlg.close();
-    stoppeTimer();
-    if (!istOffen()) return;
-    window.LernEditor.oeffnen(M, app, startseite);
-  });
-  document.getElementById("lp-standard").addEventListener("click", () => {
-    if (!confirm("Eigenes Material entfernen und Standardmaterial aus inhalt/thema.js verwenden?")) return;
-    speicher.loeschen(K_MATERIAL); location.reload();
-  });
   document.getElementById("lp-fortschritt").addEventListener("click", () => {
     if (!confirm("Lernfortschritt für dieses Material in diesem Browser löschen?")) return;
     speicher.loeschen(K_FORTSCHRITT);

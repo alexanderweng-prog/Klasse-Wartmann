@@ -36,22 +36,12 @@
       <h2>Bereich Lehrperson</h2>
       <p class="muted" id="lp-quelle"></p>
 
-      <h3>Material bearbeiten</h3>
-      <p>Im Editor erfasst du Theorie, Übungen und Probetest in Formularfeldern. Du musst kein JSON schreiben.</p>
-      <button class="btn btn-primary" type="button" id="lp-editor">Editor öffnen</button>
-
-      <h3 style="margin-top:20px">Material austauschen</h3>
-      <p>Lade eine <code>.json</code>- oder <code>.js</code>-Datei im Format von <code>inhalt/thema.js</code>.
-        Das Material wird in diesem Browser gespeichert und ersetzt das Standardmaterial, bis du zurücksetzt.</p>
-      <label class="btn btn-primary file-btn">
-        Material laden …
-        <input type="file" id="lp-datei" accept=".json,.js,application/json,text/javascript" hidden>
-      </label>
+      <h3>Material</h3>
+      <p>Kapitel, Lernkarten, Übungen, Sortieraufgaben und Probetest werden nur über die Planungs-App und den Workflow geändert
+        (Lern-App-Paket freigeben, der Workflow überträgt es in <code>inhalt/thema.js</code>). Hier ist keine Bearbeitung möglich.</p>
       <p class="lp-meldung" id="lp-meldung" role="status"></p>
 
       <div class="lp-row">
-        <button class="btn" type="button" id="lp-export">Aktuelles Material als Vorlage herunterladen</button>
-        <button class="btn" type="button" id="lp-standard">Standardmaterial wiederherstellen</button>
         <button class="btn" type="button" id="lp-fortschritt">Lernfortschritt löschen</button>
       </div>
 
@@ -64,8 +54,6 @@
 
   <script src="inhalt/thema.js?v=11"></script>
   <script src="gemeinsam.js?v=11"></script>
-  <script src="ki-import.js?v=11"></script>
-  <script src="editor.js?v=11"></script>
   <script src="spiel.js?v=11"></script>
   <script src="app.js?v=11"></script>
   <script>
