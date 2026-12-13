@@ -9,10 +9,37 @@
   const materialQuelle = M === eigenesMaterial ? "eigenes" : "standard";
 
   // Fortschritt pro Material getrennt speichern
-  const K_FORTSCHRITT = "lernapp.fortschritt." + hash(JSON.stringify(M ? M.titel + (M.kapitel || []).map(k => k.id).join() : ""));
+  // Schlüssel aus Fach und Stufe: neue Kapitel oder ein neuer Thementitel löschen den Fortschritt nicht.
+  const K_FORTSCHRITT = "lernapp.fortschritt.t-" + hash(JSON.stringify(M ? (M.fach ? M.fach + "|" + (M.stufe || "") : M.titel) : ""));
   function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); }
-  let fortschritt = speicher.lesen(K_FORTSCHRITT, { gelernt: {}, uebung: {}, tests: [] });
+  let fortschritt = speicher.lesen(K_FORTSCHRITT, null) || altenFortschrittUebernehmen() || { gelernt: {}, uebung: {}, tests: [] };
+  if (!fortschritt.repetition) fortschritt.repetition = {};
+  // Früher hing der Schlüssel auch an den Kapitel-ids. Den alten Stand mit den meisten passenden Kapiteln übernehmen.
+  function altenFortschrittUebernehmen() {
+    const ids = new Set((M && M.kapitel || []).map(k => k.id));
+    let bester = null, punkte = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !key.startsWith("lernapp.fortschritt.") || key.startsWith("lernapp.fortschritt.t-")) continue;
+        const f = speicher.lesen(key, null);
+        if (!f || !f.gelernt) continue;
+        const p = Object.keys(f.gelernt).concat(Object.keys(f.uebung || {})).filter(id => ids.has(id)).length;
+        if (p > punkte) { punkte = p; bester = f; }
+      }
+    } catch { /* localStorage gesperrt */ }
+    if (bester) speicher.schreiben(K_FORTSCHRITT, bester);
+    return bester;
+  }
   const sichern = () => speicher.schreiben(K_FORTSCHRITT, fortschritt);
+
+  // ---------- Bereiche: aktuell und Repetition ----------
+  // Kapitel mit "bereich": "repetition" (Stoff früherer Prüfungen) erscheinen in einem eigenen Bereich.
+  // Die Schüler/innen wählen dort, welche davon in «Gemischt üben» und «Lernen & Spielen» mitkommen.
+  const istRep = (k) => !!k && k.bereich === "repetition";
+  const kapitelAktiv = (id) => { const k = (M.kapitel || []).find(x => x.id === id); return !istRep(k) || !!fortschritt.repetition[id]; };
+  const aktiveUebungen = () => (M.uebungen || []).filter(f => kapitelAktiv(f.kapitel));
+  let repOffen = false;
 
   // ---------- Hilfen ----------
   const app = document.getElementById("app");
@@ -97,7 +124,7 @@
     return { gelernt, total: k.karten.length, uebung: u };
   }
   function startseite() {
-    const karten = M.kapitel.map(k => {
+    const kachel = (k) => {
       const s = kapitelStand(k);
       const anzahlUebungen = (M.uebungen || []).filter(f => f.kapitel === k.id).length;
       return h("article", { class: "card kapitel-karte" },
@@ -108,8 +135,21 @@
         s.uebung ? h("p", { class: "muted" }, `Beste Übung: ${s.uebung.best} von ${s.uebung.von} richtig`) : null,
         h("div", { class: "row" },
           h("button", { class: "btn btn-primary", type: "button", onclick: () => lernen(k, 0) }, "Theorie lernen"),
-          anzahlUebungen ? h("button", { class: "btn", type: "button", onclick: () => ueben(k) }, `Üben (${anzahlUebungen})`) : null));
-    });
+          anzahlUebungen ? h("button", { class: "btn", type: "button", onclick: () => ueben(k) }, `Üben (${anzahlUebungen})`) : null),
+        istRep(k) ? h("label", { class: "rep-wahl" },
+          h("input", { type: "checkbox", checked: !!fortschritt.repetition[k.id], onchange: (e) => {
+            fortschritt.repetition[k.id] = e.target.checked; sichern(); repOffen = true; startseite();
+          } }),
+          " in «Gemischt üben» und «Lernen & Spielen» mitnehmen") : null);
+    };
+    const karten = M.kapitel.filter(k => !istRep(k)).map(kachel);
+    const repKapitel = M.kapitel.filter(istRep);
+    const gewaehlt = repKapitel.filter(k => fortschritt.repetition[k.id]).length;
+    const repBereich = repKapitel.length ? h("details", { class: "card repetition", open: repOffen, ontoggle: (e) => { repOffen = e.target.open; } },
+      h("summary", {}, h("strong", {}, `🔁 Repetition (${repKapitel.length} Kapitel)`),
+        h("span", { class: "muted" }, ` · ${gewaehlt ? gewaehlt + " gewählt" : "keines gewählt"}`)),
+      h("p", { class: "muted" }, "Stoff von früheren Prüfungen. Wähle, was du in «Gemischt üben» und «Lernen & Spielen» wiederholen willst."),
+      h("div", { class: "grid" }, repKapitel.map(kachel))) : null;
 
     const letzte = fortschritt.tests[fortschritt.tests.length - 1];
     const pt = M.probetest;
@@ -119,7 +159,7 @@
       letzte ? h("p", { class: "muted" }, `Letzter Versuch: ${letzte.punkte} von ${letzte.max} Punkten · Note ${letzte.note.toFixed(2)}`) : null,
       h("button", { class: "btn btn-primary", type: "button", onclick: probetestStart }, "Probetest starten")) : null;
 
-    const alleUebungen = (M.uebungen || []).length;
+    const alleUebungen = aktiveUebungen().length;
     const spielFragen = spielPool().length + sortierSaetze().length;
     const scfg = spielEinstellungen();
     const spielKarte = spielFragen ? h("article", { class: "card spiel-karte" },
@@ -132,6 +172,7 @@
       sprechblase(masko.begruessung || `Willkommen! Heute lernst du: ${M.titel}.`, { hopp: true }),
       h("h1", {}, M.titel),
       h("div", { class: "grid" }, karten),
+      repBereich,
       alleUebungen ? h("div", { class: "row" },
         h("button", { class: "btn", type: "button", onclick: () => ueben(null) }, `🔀 Gemischt üben (alle ${alleUebungen} Fragen)`)) : null,
       spielKarte,
@@ -272,7 +313,7 @@
 
   // ---------- Üben ----------
   function ueben(k) {
-    const pool = (M.uebungen || []).filter(f => !k || f.kapitel === k.id);
+    const pool = k ? (M.uebungen || []).filter(f => f.kapitel === k.id) : aktiveUebungen();
     const fragen = mischen(pool);
     let i = 0, richtigeAnzahl = 0;
     const kapitelName = k ? k.titel : "Gemischt";
@@ -422,8 +463,8 @@
   };
   const MIT_STUFEN = Object.keys(STUFEN_TEXT);
 
-  const spielPool = () => (M.uebungen || []).filter(f => f.typ !== "offen");
-  const sortierSaetze = () => (Array.isArray(M.sortieren) ? M.sortieren : []).filter(s =>
+  const spielPool = () => aktiveUebungen().filter(f => f.typ !== "offen");
+  const sortierSaetze = () => (Array.isArray(M.sortieren) ? M.sortieren : []).filter(s => s && (!s.kapitel || kapitelAktiv(s.kapitel))).filter(s =>
     s && Array.isArray(s.kategorien) && s.kategorien.length >= 2 && s.kategorien.every(k => k.name && Array.isArray(k.begriffe) && k.begriffe.length));
   function spielEinstellungen() {
     const s = M.spiel || {};

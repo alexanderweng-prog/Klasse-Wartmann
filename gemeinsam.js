@@ -48,6 +48,7 @@
       const wo = `Kapitel ${i + 1}${k.titel ? ` «${k.titel}»` : ""}`;
       if (!k.id) fehler.push(`${wo}: «id» fehlt.`);
       if (!k.titel) fehler.push(`${wo}: Titel fehlt.`);
+      if (k.bereich !== undefined && !["aktuell", "repetition"].includes(k.bereich)) fehler.push(`${wo}: «bereich» muss «aktuell» oder «repetition» sein.`);
       ids.add(k.id);
       if (!Array.isArray(k.karten)) { fehler.push(`${wo}: «karten» fehlt.`); return; }
       k.karten.forEach((c, j) => {
@@ -90,6 +91,7 @@
       else m.sortieren.forEach((s, i) => {
         const wo = `Sortieraufgabe ${i + 1}${s.titel ? ` «${s.titel}»` : ""}`;
         if (!s.titel) fehler.push(`${wo}: Titel fehlt.`);
+        if (s.kapitel !== undefined && !ids.has(s.kapitel)) fehler.push(`${wo}: Kapitel «${s.kapitel}» existiert nicht.`);
         const k = Array.isArray(s.kategorien) ? s.kategorien : [];
         if (k.length < 2 || k.length > 4) fehler.push(`${wo}: Es braucht 2 bis 4 Kisten.`);
         k.forEach((x, j) => {

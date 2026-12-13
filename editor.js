@@ -98,6 +98,17 @@
       hilfe ? h("small", { class: "muted" }, hilfe) : null);
   }
 
+  // Bereich eines Kapitels: aktuell oder Repetition (Stoff früherer Prüfungen, von Schüler/innen wählbar)
+  function bereichFeld(k) {
+    const id = "ed-f" + (++feldNr);
+    const sel = h("select", { id },
+      h("option", { value: "aktuell" }, "Aktuell (gehört zur nächsten Prüfung)"),
+      h("option", { value: "repetition" }, "Repetition (nach der Prüfung, Schüler/innen wählen an oder ab)"));
+    sel.value = k.bereich === "repetition" ? "repetition" : "aktuell";
+    sel.addEventListener("change", () => { if (sel.value === "repetition") k.bereich = "repetition"; else delete k.bereich; geaendert(); });
+    return h("div", { class: "ed-feld" }, h("label", { for: id }, "Bereich"), sel);
+  }
+
   // Liste von Texten als mehrzeiliges Feld (eine Zeile = ein Eintrag)
   function zeilenFeld(label, obj, key, hilfe) {
     const id = "ed-f" + (++feldNr);
@@ -417,6 +428,7 @@
           h("div", { class: "ed-zwei ed-icon" },
             feld("Titel des Kapitels", k, "titel"),
             feld("Symbol", k, "icon", { hilfe: "ein Emoji, z. B. 🌐 ⭐ 🤖" })),
+          bereichFeld(k),
           h("h3", {}, "Lernkarten"),
           listeEditor(k.karten, {
             name: "Karte",
