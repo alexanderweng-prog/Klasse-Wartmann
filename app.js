@@ -351,13 +351,46 @@
     jagd: { name: "Viren-Jagd", icon: "🦠", art: "Reaktion", einheit: "Viren", text: "Viren schnell antippen, Datenpakete in Ruhe lassen." },
     turm: { name: "Firewall-Verteidigung", icon: "🏰", art: "Strategie", einheit: "Wellen", text: "Baue Abwehr-Türme und schütze Globis Computer vor Viren-Wellen." },
     sortieren: { name: "Sortier-Rennen", icon: "🗂️", art: "Lernspiel – ohne Fragen dazwischen", einheit: "% richtig", text: "Begriffe fallen herunter: Sortiere sie schnell in die richtige Kiste." },
-    stadt: { name: "Globis Stadt", icon: "🏗️", art: "Ruhig, ohne Zeitdruck", einheit: "Münzen", text: "Mit verdienten Münzen eine eigene Stadt bauen. Sie bleibt gespeichert." }
+    stadt: { name: "Globis Stadt", icon: "🏗️", art: "Ruhig, ohne Zeitdruck", einheit: "Gold", text: "Baue ein Dorf: Holz, Nahrung und Gold, später Stein, Lehm und Ziegel. Es bleibt gespeichert." }
   };
+  // Rohstoffe: Gold liegt aus Kompatibilität in stadt.muenzen, alle anderen in stadt.vorrat
+  const RES = {
+    gold: { icon: "🪙", name: "Gold" }, holz: { icon: "🪵", name: "Holz" }, nahrung: { icon: "🌾", name: "Nahrung" },
+    stein: { icon: "🪨", name: "Stein" }, lehm: { icon: "🟫", name: "Lehm" }, ziegel: { icon: "🧱", name: "Ziegel" }
+  };
+  // Siedlungsstufe steigt mit den Einwohnern (Häuser); höhere Stufen schalten Gebäude und Rohstoffe frei
+  const SIEDLUNG = [{ name: "Siedlung", ab: 0, neu: "" }, { name: "Dorf", ab: 4, neu: "Stein" }, { name: "Stadt", ab: 8, neu: "Lehm und Ziegel" }];
+  // [id, Symbol, Name, ab Stufe, Kosten, Ertrag pro Bauphase, Einwohner]
   const GEBAEUDE = [
-    ["baum", "🌳", "Baum", 1], ["blumen", "🌷", "Blumen", 1], ["haus", "🏠", "Haus", 2], ["brunnen", "⛲", "Brunnen", 3],
-    ["laden", "🏪", "Laden", 3], ["funkmast", "📡", "Funkmast", 4], ["schule", "🏫", "Schule", 5], ["spital", "🏥", "Spital", 6],
-    ["hundepark", "🐕", "Hundepark", 4], ["rechenzentrum", "🖥️", "Rechenzentrum", 8], ["stadion", "🏟️", "Stadion", 10], ["schloss", "🏰", "Schloss", 15]
-  ].map(([id, icon, name, preis]) => ({ id, icon, name, preis }));
+    ["holzfaeller", "🪓", "Holzfäller", 1, { gold: 3 }, { holz: 2 }],
+    ["feld", "🌾", "Feld", 1, { gold: 2, holz: 2 }, { nahrung: 2 }],
+    ["haus", "🏠", "Haus", 1, { holz: 3, nahrung: 2 }, {}, 2],
+    ["laden", "🏪", "Laden", 1, { holz: 4, nahrung: 2 }, { gold: 1 }],
+    ["baum", "🌳", "Baum", 1, { gold: 1 }], ["blumen", "🌷", "Blumen", 1, { gold: 1 }],
+    ["steinbruch", "⛏️", "Steinbruch", 2, { holz: 5, gold: 3 }, { stein: 2 }],
+    ["brunnen", "⛲", "Brunnen", 2, { stein: 3 }], ["hundepark", "🐕", "Hundepark", 2, { holz: 6, gold: 4 }],
+    ["funkmast", "📡", "Funkmast", 2, { stein: 4, gold: 4 }],
+    ["lehmgrube", "🟫", "Lehmgrube", 3, { holz: 4, stein: 3 }, { lehm: 2 }],
+    ["ziegelei", "🧱", "Ziegelei", 3, { stein: 4, lehm: 3 }, { ziegel: 1 }],
+    ["schule", "🏫", "Schule", 3, { ziegel: 4, gold: 5 }], ["spital", "🏥", "Spital", 3, { ziegel: 6, gold: 6 }],
+    ["rechenzentrum", "🖥️", "Rechenzentrum", 3, { ziegel: 8, gold: 10 }], ["stadion", "🏟️", "Stadion", 3, { ziegel: 12, gold: 15 }],
+    ["schloss", "🏰", "Schloss", 3, { ziegel: 20, stein: 10, gold: 20 }]
+  ].map(([id, icon, name, stufe, kosten, ertrag = {}, einwohner = 0]) => ({ id, icon, name, stufe, kosten, ertrag, einwohner }));
+  // Schwere einer Übungsfrage (1 leicht bis 3 schwer): Feld «schwierigkeit», sonst nach Fragetyp
+  const schwereVon = (f) => {
+    const s = Math.round(Number(f.schwierigkeit));
+    return s >= 1 && s <= 3 ? s : ({ auswahl: 1, zuordnen: 2, mehrfach: 3 }[f.typ] || 1);
+  };
+  // Anzahl = Schwere. Qualität: mittel +1 Grundrohstoff, schwer +1 Grundrohstoff und +1 Edelrohstoff (Stein ab Dorf, Ziegel ab Stadt)
+  function lohnFuer(st, schwere) {
+    const lohn = { gold: schwere };
+    const knapp = vorrat(st, "holz") <= vorrat(st, "nahrung") ? "holz" : "nahrung";
+    if (schwere >= 2) lohn[knapp] = 1;
+    if (schwere >= 3) { const edel = st.stufe >= 3 ? "ziegel" : st.stufe >= 2 ? "stein" : knapp; lohn[edel] = (lohn[edel] || 0) + 1; }
+    return lohn;
+  }
+  const gewinnText = (obj) => Object.entries(obj).map(([r, n]) => `+${n} ${RES[r].icon}`).join(" ");
+  const kostenText = (obj) => Object.entries(obj).map(([r, n]) => `${RES[r].icon}${n}`).join(" ");
   const STADT_FELDER = 30;
   const STUFEN = { leicht: { name: "Leicht", icon: "🟢" }, mittel: { name: "Mittel", icon: "🟡" }, schwer: { name: "Schwer", icon: "🔴" } };
   const STUFEN_TEXT = {
@@ -409,8 +442,26 @@
   }
   function stadtStand() {
     const st = (fortschritt.stadt = fortschritt.stadt || { muenzen: 0, felder: [] });
+    st.vorrat = st.vorrat || {}; st.stufe = st.stufe || 1;
     while (st.felder.length < STADT_FELDER) st.felder.push(null);
     return st;
+  }
+  const vorrat = (st, r) => r === "gold" ? st.muenzen : (st.vorrat[r] || 0);
+  const vorratAendern = (st, r, n) => { if (r === "gold") st.muenzen += n; else st.vorrat[r] = (st.vorrat[r] || 0) + n; };
+  const kannBezahlen = (st, kosten) => Object.entries(kosten).every(([r, n]) => vorrat(st, r) >= n);
+  const bauInfo = (id) => GEBAEUDE.find(g => g.id === id);
+  const einwohner = (st) => st.felder.reduce((s, id) => s + ((bauInfo(id) || {}).einwohner || 0), 0);
+  function ertragProRunde(st) {
+    const summe = {};
+    for (const id of st.felder) for (const [r, n] of Object.entries((bauInfo(id) || {}).ertrag || {})) summe[r] = (summe[r] || 0) + n;
+    return summe;
+  }
+  // erhöht die Stufe, wenn genug Einwohner da sind; gibt einen Hinweistext zurück
+  function stufePruefen(st) {
+    const neu = SIEDLUNG.reduce((s, x, i) => einwohner(st) >= x.ab ? i + 1 : s, 1);
+    if (neu <= st.stufe) return "";
+    st.stufe = neu; sichern();
+    return `Neue Stufe: ${SIEDLUNG[neu - 1].name}! Neue Gebäude und ${SIEDLUNG[neu - 1].neu} sind freigeschaltet. `;
   }
   // Rekorde aus der Zeit ohne Stufen entsprechen «Mittel»
   if (fortschritt.spiele) for (const id of ["flug", "faenger"]) {
@@ -493,7 +544,7 @@
       return h("div", { class: "energie", role: "group", "aria-label": `Energie ${sitzung.energie} von ${n}` },
         h("span", { class: "energie-label" }, "⚡ Energie"),
         h("div", { class: "energie-zellen" }, Array.from({ length: n }, (_, i) => h("span", { class: i < sitzung.energie ? "voll" : "" }))),
-        h("span", { class: "muted" }, istStadt ? `🪙 ${stadtStand().muenzen} Münzen` :
+        h("span", { class: "muted" }, istStadt ? `🪙 ${stadtStand().muenzen} Gold` :
           istTurm ? `🪙 ${td.muenzen} · ♥ ${Math.max(0, td.leben)} · Welle ${td.welle}` : `${sp.icon} ${sitzung.punkte} ${sp.einheit}`));
     }
     function kopf(text) {
@@ -516,19 +567,20 @@
         pruefen.hidden = true;
         w.sperren();
         sitzung.beantwortet++;
+        let lohn = null;
         if (r.richtig) {
           sitzung.richtig++; sitzung.energie++;
-          if (istStadt) { stadtStand().muenzen++; sitzung.punkte++; sichern(); }
+          if (istStadt) { lohn = lohnFuer(stadtStand(), schwereVon(f)); for (const [r, n] of Object.entries(lohn)) vorratAendern(stadtStand(), r, n); sitzung.punkte += lohn.gold; sichern(); }
           if (istTurm) td.muenzen += MUENZEN_PRO_ANTWORT;
         } else warteschlange.splice(Math.min(3, warteschlange.length), 0, f); // kommt bald nochmals
         energieBox.replaceChildren(energieAnzeige());
-        const belohnung = istStadt ? "+1 Münze 🪙 " : istTurm ? `+${MUENZEN_PRO_ANTWORT} Münzen 🪙 ` : "+1 Energie ⚡ ";
+        const belohnung = istStadt ? `${gewinnText(lohn || {})} ` : istTurm ? `+${MUENZEN_PRO_ANTWORT} Münzen 🪙 ` : "+1 Energie ⚡ ";
         feedback.replaceChildren(h("div", { class: "feedback " + (r.richtig ? "ok" : "nok") },
           h("strong", {}, r.richtig ? "Richtig! " + belohnung : "Nicht ganz. Diese Frage kommt später nochmals. "), f.erklaerung || ""));
         const bereit = sitzung.energie >= cfg.fragenProRunde;
         blaseBox.replaceChildren(sprechblase(bereit ? (istStadt ? "Energie voll! Zeit zum Bauen!" : "Energie voll! Bereit zum Spielen?") : (r.richtig ? lob() : trost()), { klein: true, hopp: r.richtig }));
         weiter.textContent = bereit ? `${sp.icon} ${istStadt ? "Zur Stadt" : istTurm ? "Zur Verteidigung" : sp.name + " starten"}!` : "Nächste Frage →";
-        weiter.onclick = bereit ? (istStadt ? stadt : istTurm ? () => verteidigung() : runde) : frage;
+        weiter.onclick = bereit ? (istStadt ? zurStadt : istTurm ? () => verteidigung() : runde) : frage;
         weiter.hidden = false;
         weiter.focus();
       } }, "Prüfen");
@@ -571,45 +623,63 @@
       });
     }
 
-    // Ruhiges Bauspiel
-    let gewaehlt = null;
+    // Ruhiges Aufbauspiel: Gebäude liefern bei jedem Besuch Rohstoffe, mehr Einwohner schalten neue Stufen frei
+    let gewaehlt = null, stadtHinweis = "";
+    function zurStadt() {
+      const st = stadtStand();
+      const ertrag = ertragProRunde(st);
+      for (const [r, n] of Object.entries(ertrag)) vorratAendern(st, r, n);
+      sichern();
+      const teile = Object.entries(ertrag).map(([r, n]) => `+${n} ${RES[r].icon}`);
+      stadtHinweis = (teile.length ? `Ernte: ${teile.join(" ")}. ` : "") + stufePruefen(st);
+      stadt();
+    }
     function stadt() {
       sitzung.energie = 0; sitzung.runden++;
       const st = stadtStand();
-      const wert = st.felder.reduce((s, idx) => s + ((GEBAEUDE.find(g => g.id === idx) || {}).preis || 0), 0);
+      const wert = st.felder.reduce((s, id) => s + Object.values((bauInfo(id) || {}).kosten || {}).reduce((a, b) => a + b, 0), 0);
+      const sichtbar = ["gold", "holz", "nahrung", ...(st.stufe >= 2 ? ["stein"] : []), ...(st.stufe >= 3 ? ["lehm", "ziegel"] : [])];
+      const ertrag = ertragProRunde(st);
+      const naechste = SIEDLUNG[st.stufe];
       const meldung = h("p", { class: "muted", role: "status" },
-        gewaehlt === "abriss" ? "Tippe auf ein Gebäude, um es abzureissen (ohne Rückgabe der Münzen)." :
-        gewaehlt ? `Tippe auf ein freies Feld, um ${GEBAEUDE.find(g => g.id === gewaehlt).name} zu bauen.` : "Wähle unten ein Gebäude.");
+        gewaehlt === "abriss" ? "Tippe auf ein Gebäude, um es abzureissen (ohne Rückgabe der Rohstoffe)." :
+        gewaehlt ? `Tippe auf ein freies Feld, um ${bauInfo(gewaehlt).name} zu bauen.` : "Wähle unten ein Gebäude.");
       const shop = h("div", { class: "stadt-shop", role: "group", "aria-label": "Gebäude wählen" },
-        GEBAEUDE.map(g => h("button", {
-          type: "button", class: "stadt-gebaeude" + (gewaehlt === g.id ? " aktiv" : ""), disabled: st.muenzen < g.preis,
+        GEBAEUDE.filter(g => g.stufe <= st.stufe).map(g => h("button", {
+          type: "button", class: "stadt-gebaeude" + (gewaehlt === g.id ? " aktiv" : ""), disabled: !kannBezahlen(st, g.kosten),
           "aria-pressed": String(gewaehlt === g.id), onclick: () => { gewaehlt = g.id; stadtNeu(); }
-        }, h("span", { class: "stadt-icon", "aria-hidden": "true" }, g.icon), h("span", {}, g.name), h("span", { class: "stadt-preis" }, `🪙 ${g.preis}`))),
+        }, h("span", { class: "stadt-icon", "aria-hidden": "true" }, g.icon), h("span", {}, g.name), h("span", { class: "stadt-preis" }, kostenText(g.kosten)),
+          Object.keys(g.ertrag).length ? h("span", { class: "stadt-preis" }, `Ertrag ${kostenText(g.ertrag)}`) : null,
+          g.einwohner ? h("span", { class: "stadt-preis" }, `👥 ${g.einwohner}`) : null)),
         h("button", { type: "button", class: "stadt-gebaeude" + (gewaehlt === "abriss" ? " aktiv" : ""), "aria-pressed": String(gewaehlt === "abriss"),
           onclick: () => { gewaehlt = "abriss"; stadtNeu(); } }, h("span", { class: "stadt-icon", "aria-hidden": "true" }, "🧹"), h("span", {}, "Abreissen"), h("span", { class: "stadt-preis" }, "gratis")));
       const raster = h("div", { class: "stadt-raster" }, st.felder.map((idx, i) => {
-        const g = GEBAEUDE.find(x => x.id === idx);
+        const g = bauInfo(idx);
         return h("button", { type: "button", class: "stadt-feld" + (g ? " bebaut" : ""), "aria-label": `Feld ${i + 1}: ${g ? g.name : "frei"}`,
           onclick: () => {
-            if (gewaehlt === "abriss") { if (g) { st.felder[i] = null; sichern(); stadtNeu(); } return; }
-            const neu = GEBAEUDE.find(x => x.id === gewaehlt);
-            if (!neu || g) return;
-            if (st.muenzen < neu.preis) return;
-            st.muenzen -= neu.preis; st.felder[i] = neu.id; sichern();
-            if (st.muenzen < neu.preis) gewaehlt = null;
+            if (gewaehlt === "abriss") { if (g) { st.felder[i] = null; sichern(); stadtHinweis = ""; stadtNeu(); } return; }
+            const neu = bauInfo(gewaehlt);
+            if (!neu || g || !kannBezahlen(st, neu.kosten)) return;
+            for (const [r, n] of Object.entries(neu.kosten)) vorratAendern(st, r, -n);
+            st.felder[i] = neu.id;
+            stadtHinweis = stufePruefen(st); sichern();
+            if (!kannBezahlen(st, neu.kosten)) gewaehlt = null;
             stadtNeu();
           } }, g ? g.icon : "");
       }));
       zeige(h("div", { class: "stack" },
-        kopf("Globis Stadt"),
-        sprechblase(st.felder.every(Boolean) ? "Wow, die Stadt ist voll! Du kannst Gebäude abreissen und neu planen." :
-          `Du hast ${st.muenzen} ${st.muenzen === 1 ? "Münze" : "Münzen"}. Was bauen wir?`, { klein: true }),
-        h("div", { class: "row between" }, h("strong", {}, `🪙 ${st.muenzen} Münzen`), h("span", { class: "muted" }, `Stadtwert: ${wert}`)),
+        kopf("Globis Dorf"),
+        sprechblase(stadtHinweis || (st.felder.every(Boolean) ? "Wow, alles ist bebaut! Du kannst Gebäude abreissen und neu planen." : "Was bauen wir?"), { klein: true, hopp: !!stadtHinweis }),
+        h("div", { class: "vorrat" }, sichtbar.map(r => h("strong", {}, `${RES[r].icon} ${vorrat(st, r)}`))),
+        h("div", { class: "row between" },
+          h("span", {}, `${SIEDLUNG[st.stufe - 1].name} · 👥 ${einwohner(st)}`),
+          h("span", { class: "muted" }, naechste ? `Nächste Stufe ab 👥 ${naechste.ab}` : `Wert: ${wert}`)),
+        h("p", { class: "muted" }, Object.keys(ertrag).length ? `Ertrag pro Runde: ${kostenText(ertrag)}` : "Baue einen Holzfäller und ein Feld, dann gibt es jede Runde Rohstoffe."),
         h("div", { class: "card stadt-karte" }, raster),
         meldung,
         shop,
         h("div", { class: "row" },
-          h("button", { class: "btn btn-primary", type: "button", onclick: () => { gewaehlt = null; frage(); } }, "Weiter Fragen beantworten"),
+          h("button", { class: "btn btn-primary", type: "button", onclick: () => { gewaehlt = null; stadtHinweis = ""; frage(); } }, "Weiter Fragen beantworten"),
           h("button", { class: "btn", type: "button", onclick: sitzungEnde }, "Spiel beenden"))));
     }
     function stadtNeu() { const y = window.scrollY; sitzung.runden--; stadt(); window.scrollTo(0, y); }
@@ -792,7 +862,7 @@
         h("article", { class: "card resultat" },
           h("p", { class: "muted" }, `${sp.icon} ${sp.name}`),
           h("div", { class: "note-gross" }, istStadt ? `🪙 ${sitzung.punkte}` : `${sp.icon} ${sitzung.punkte}`),
-          h("p", {}, istStadt ? `${sitzung.punkte} Münzen verdient` : istTurm ? `${sitzung.punkte} ${sitzung.punkte === 1 ? "Welle" : "Wellen"} abgewehrt · ${sitzung.richtig} richtige Antworten` : `${sitzung.runden} ${sitzung.runden === 1 ? "Runde" : "Runden"} · ${sitzung.richtig} richtige Antworten`)),
+          h("p", {}, istStadt ? `${sitzung.punkte} Gold verdient` : istTurm ? `${sitzung.punkte} ${sitzung.punkte === 1 ? "Welle" : "Wellen"} abgewehrt · ${sitzung.richtig} richtige Antworten` : `${sitzung.runden} ${sitzung.runden === 1 ? "Runde" : "Runden"} · ${sitzung.richtig} richtige Antworten`)),
         h("div", { class: "row" },
           h("button", { class: "btn btn-primary", type: "button", onclick: spielStart }, "Anderes Spiel wählen"),
           h("button", { class: "btn", type: "button", onclick: startseite }, "Zur Übersicht"))));

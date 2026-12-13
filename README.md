@@ -24,7 +24,7 @@ Funktionen:
   - 🗂️ **Sortier-Rennen** (Lernspiel, ohne Fragen dazwischen): Karten mit Begriffen fallen herunter und müssen in die richtige Kiste
     (Tippen oder Tasten 1–4). Bei Fehlern zeigt das Spiel die richtige Kiste, am Ende kommt eine Liste aller Fehler. Die Sortieraufgaben
     stehen im Material unter `sortieren` und werden im Editor im Reiter «Sortieren» erfasst; der KI-Import erstellt passende Aufgaben mit.
-  - 🏗️ **Globis Stadt** (ruhig, ohne Zeitdruck): jede richtige Antwort = 1 Münze, damit Gebäude bauen; die Stadt bleibt gespeichert
+  - 🏗️ **Globis Stadt** (ruhig, ohne Zeitdruck): jede richtige Antwort = 1 Gold. Holzfäller, Felder, Läden u. a. liefern bei jedem Besuch Rohstoffe (Holz, Nahrung, Gold); Häuser bringen Einwohner. Die Belohnung hängt von der Schwere der Frage ab (leicht 1 Gold, mittel 2 Gold + 1 Grundrohstoff, schwer 3 Gold + Grundrohstoff + Edelrohstoff: Stein, ab Stufe Stadt Ziegel). Mit 4 Einwohnern kommt Stein dazu (Dorf), mit 8 Lehm und Ziegel (Stadt). Das Dorf bleibt gespeichert
 
   Im Editor unter «Allgemein» stellst du ein: Antworten pro Runde, Rundendauer und welche Spiele zur Auswahl stehen.
 
@@ -115,7 +115,7 @@ Fragetypen:
 | `zuordnen` | `paare[]: { links, rechts }` | automatisch, Teilpunkte |
 | `offen` | `musterloesung`, `punkte` | Selbstbewertung nach Ansicht der Lösung |
 
-Optional bei jeder Frage: `punkte`, `abschnitt` (Überschrift im Probetest) und `kontext`
+Optional bei jeder Frage: `schwierigkeit` (1 bis 3, sonst nach Fragetyp: auswahl 1, zuordnen 2, mehrfach 3), `punkte`, `abschnitt` (Überschrift im Probetest) und `kontext`
 (Text oder Tabelle `{ "kopf": [...], "zeilen": [[...], ...] }`).
 
 Fehlt der `notenschluessel`, rechnet die App mit Note = 1 + 5 × Punkte ÷ Maximum, gerundet auf Viertelnoten.

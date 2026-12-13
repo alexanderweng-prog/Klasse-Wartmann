@@ -273,6 +273,13 @@
       teile.push(feld("Musterlösung", f, "musterloesung", { typ: "textarea", hilfe: "Wird nach dem Antworten angezeigt; die Schüler/innen bewerten sich damit selbst." }));
       if (!probetest) teile.push(feld("Punkte", f, "punkte", { typ: "number", min: 1, step: 1 }));
     }
+    if (!probetest && f.typ !== "offen") {
+      const sid = "ed-f" + (++feldNr);
+      const schwSel = h("select", { id: sid }, [["", "Automatisch nach Fragetyp"], ["1", "Leicht"], ["2", "Mittel"], ["3", "Schwer"]].map(([v, t]) => h("option", { value: v }, t)));
+      schwSel.value = f.schwierigkeit ? String(f.schwierigkeit) : "";
+      schwSel.addEventListener("change", () => { f.schwierigkeit = schwSel.value ? Number(schwSel.value) : ""; geaendert(); });
+      teile.push(h("div", { class: "ed-feld" }, h("label", { for: sid }, "Schwierigkeit (Belohnung in Globis Dorf)"), schwSel));
+    }
     if (!probetest && f.typ !== "offen") teile.push(feld("Erklärung (nach dem Prüfen)", f, "erklaerung", { typ: "textarea", zeilen: 2 }));
     return h("div", {}, teile);
   }
@@ -587,6 +594,7 @@
       if (f.kontext && typeof f.kontext === "object" && !f.kontext.kopf.length) delete f.kontext;
       if (f.kontext === "") delete f.kontext;
       if (f.erklaerung === "") delete f.erklaerung;
+      if (f.schwierigkeit === "" || f.schwierigkeit === undefined) delete f.schwierigkeit;
       if (f.abschnitt === "") delete f.abschnitt;
       if (f.punkte === undefined || f.punkte === null) delete f.punkte;
     };

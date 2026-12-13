@@ -154,7 +154,7 @@ Grundsätze:
 Aufbau:
 - 2 bis 5 Kapitel, je 3 bis 7 Lernkarten. Jede Karte: «titel», «text» (2 bis 5 Sätze), «merksatz» (ein kurzer Satz).
 - Jedes Kapitel: «id» (kurz, nur Kleinbuchstaben und Bindestrich), «titel», «icon» (ein passendes Emoji).
-- Übungen: etwa ${Z.uebungen} pro Kapitel. Gemischt aus den Typen auswahl, mehrfach, zuordnen und höchstens einer offenen Frage pro Kapitel. Jede Übung mit «kapitel» (die id) und «erklaerung» (1 bis 2 Sätze, warum die Lösung stimmt; bei offenen Fragen stattdessen «musterloesung» und «punkte»).
+- Übungen: etwa ${Z.uebungen} pro Kapitel. Gemischt aus den Typen auswahl, mehrfach, zuordnen und höchstens einer offenen Frage pro Kapitel. Jede Übung mit «kapitel» (die id) und «schwierigkeit» (1 = leicht, 2 = mittel, 3 = schwer, gemischt vergeben) und «erklaerung» (1 bis 2 Sätze, warum die Lösung stimmt; bei offenen Fragen stattdessen «musterloesung» und «punkte»).
 - Sortieraufgaben (Feld «sortieren»): 1 bis 3, nur wo sich Begriffe aus dem Material eindeutig in 2 bis 4 Kategorien einteilen lassen. Titel als Frage («Schwache oder starke KI?»). Pro Kategorie 3 bis 7 kurze Begriffe (höchstens etwa 8 Wörter), jeder eindeutig nur einer Kategorie zuzuordnen. Gibt das Material keine klare Einteilung her, «sortieren» als leere Liste.
 ${hinzu ? "- Keinen Probetest erstellen (das Feld «probetest» weglassen)." : `- Probetest wie ein echter Test: insgesamt genau ${Z.punkte} Punkte, gedacht für ${Z.minuten} Minuten. Fragen mit «punkte» und «abschnitt» (z. B. «Aufgabe 1 · Kapitelname»). Auch offene Fragen mit «musterloesung». Andere Fragen als in den Übungen. Kein Notenschlüssel.`}
 ${Z.wunsch.trim() ? `\nWunsch der Lehrperson: ${Z.wunsch.trim()}\n` : ""}
