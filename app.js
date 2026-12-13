@@ -668,7 +668,7 @@
           } }, g ? g.icon : "");
       }));
       zeige(h("div", { class: "stack" },
-        kopf("Globis Dorf"),
+        kopf("Globis Stadt"),
         sprechblase(stadtHinweis || (st.felder.every(Boolean) ? "Wow, alles ist bebaut! Du kannst Gebäude abreissen und neu planen." : "Was bauen wir?"), { klein: true, hopp: !!stadtHinweis }),
         h("div", { class: "vorrat" }, sichtbar.map(r => h("strong", {}, `${RES[r].icon} ${vorrat(st, r)}`))),
         h("div", { class: "row between" },

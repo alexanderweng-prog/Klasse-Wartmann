@@ -24,7 +24,7 @@ Funktionen:
   - 🗂️ **Sortier-Rennen** (Lernspiel, ohne Fragen dazwischen): Karten mit Begriffen fallen herunter und müssen in die richtige Kiste
     (Tippen oder Tasten 1–4). Bei Fehlern zeigt das Spiel die richtige Kiste, am Ende kommt eine Liste aller Fehler. Die Sortieraufgaben
     stehen im Material unter `sortieren` und werden im Editor im Reiter «Sortieren» erfasst; der KI-Import erstellt passende Aufgaben mit.
-  - 🏗️ **Globis Stadt** (ruhig, ohne Zeitdruck): jede richtige Antwort = 1 Gold. Holzfäller, Felder, Läden u. a. liefern bei jedem Besuch Rohstoffe (Holz, Nahrung, Gold); Häuser bringen Einwohner. Die Belohnung hängt von der Schwere der Frage ab (leicht 1 Gold, mittel 2 Gold + 1 Grundrohstoff, schwer 3 Gold + Grundrohstoff + Edelrohstoff: Stein, ab Stufe Stadt Ziegel). Mit 4 Einwohnern kommt Stein dazu (Dorf), mit 8 Lehm und Ziegel (Stadt). Das Dorf bleibt gespeichert
+  - 🏗️ **Globis Stadt** (ruhig, ohne Zeitdruck): Aufbauspiel mit Rohstoffen. Jede richtige Antwort gibt eine Belohnung je nach Schwere der Frage: leicht 1 Gold, mittel 2 Gold + 1 Grundrohstoff (Holz oder Nahrung), schwer 3 Gold + 1 Grundrohstoff + 1 Edelrohstoff (Stein, ab Stufe Stadt Ziegel). Holzfäller, Felder, Läden u. a. liefern bei jedem Besuch der Stadt Rohstoffe; Häuser bringen Einwohner. Mit 4 Einwohnern kommt Stein dazu (Stufe Dorf), mit 8 Lehm und Ziegel (Stufe Stadt). Der Spielstand bleibt gespeichert
 
   Im Editor unter «Allgemein» stellst du ein: Antworten pro Runde, Rundendauer und welche Spiele zur Auswahl stehen.
 

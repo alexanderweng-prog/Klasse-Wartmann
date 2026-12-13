@@ -278,7 +278,7 @@
       const schwSel = h("select", { id: sid }, [["", "Automatisch nach Fragetyp"], ["1", "Leicht"], ["2", "Mittel"], ["3", "Schwer"]].map(([v, t]) => h("option", { value: v }, t)));
       schwSel.value = f.schwierigkeit ? String(f.schwierigkeit) : "";
       schwSel.addEventListener("change", () => { f.schwierigkeit = schwSel.value ? Number(schwSel.value) : ""; geaendert(); });
-      teile.push(h("div", { class: "ed-feld" }, h("label", { for: sid }, "Schwierigkeit (Belohnung in Globis Dorf)"), schwSel));
+      teile.push(h("div", { class: "ed-feld" }, h("label", { for: sid }, "Schwierigkeit (Belohnung in Globis Stadt)"), schwSel));
     }
     if (!probetest && f.typ !== "offen") teile.push(feld("Erklärung (nach dem Prüfen)", f, "erklaerung", { typ: "textarea", zeilen: 2 }));
     return h("div", {}, teile);
